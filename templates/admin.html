@@ -2,78 +2,80 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Admin Panel - CYBER_RANGE</title>
+    <title>GM CONSOLE</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="main-container">
+    <div class="admin-wrap">
         <header>
-            <h1>👨‍🏫 ПАНЕЛЬ ПЕДАГОГА (ADMIN)</h1>
-            <p style="color: #8b949e;">Управление учебным полигоном</p>
+            <div class="logo" style="color:#ffaa00;text-shadow:0 0 10px #ffaa00">⟁ GM CONSOLE</div>
+            <div class="op-info">Game Master Access</div>
         </header>
 
-        <div class="dashboard">
-            <div class="panel">
-                <h2>⚙️ Управление уровнями</h2>
-                <div class="tool">
-                    <label>Текущий уровень защиты: <span id="current-level" style="color: #58a6ff; font-size: 1.2em;">-</span></label>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
-                        <button onclick="setLevel(1)">Уровень 1 (Без защиты)</button>
-                        <button onclick="setLevel(2)">Уровень 2 (Rate Limit)</button>
-                        <button onclick="setLevel(3)">Уровень 3 (WAF)</button>
-                        <button onclick="setLevel(4)">Уровень 4 (Максимум)</button>
-                    </div>
-                </div>
-            </div>
+        <div class="admin-panel">
+            <h2>⚡ THREAT LEVEL</h2>
+            <div id="current-level" style="font-size:2em;color:#ffaa00;margin:10px 0">LVL 1</div>
+            <button class="admin-btn" onclick="setLevel(1)">LVL 1 - No Defense</button>
+            <button class="admin-btn" onclick="setLevel(2)">LVL 2 - Basic</button>
+            <button class="admin-btn" onclick="setLevel(3)">LVL 3 - WAF Active</button>
+            <button class="admin-btn" onclick="setLevel(4)">LVL 4 - Maximum</button>
+        </div>
 
-            <div class="panel">
-                <h2>🚨 АВАРИЙНОЕ УПРАВЛЕНИЕ</h2>
-                <div class="tool">
-                    <label style="color: #ff4757; font-weight: bold;">Внимание! Это удалит ВСЕ логи, взломы и вредоносный код (например, бесконечные alert).</label>
-                    <button class="danger-btn" onclick="wipeDatabase()" style="margin-top: 10px; font-size: 1.1em;">
-                        💥 ПОЛНЫЙ СБРОС БАЗЫ ДАННЫХ
-                    </button>
-                    <p id="wipe-status" style="margin-top: 10px; color: #2ed573;"></p>
-                </div>
-            </div>
+        <div class="admin-panel" style="margin-top:15px">
+            <h2>📢 GLOBAL EVENT BROADCAST</h2>
+            <p style="color:#888;font-size:0.9em">Отправь сообщение всем игрокам (появится в сайдбаре)</p>
+            <input type="text" id="event-text" class="admin-input" placeholder="Например: 'ВНИМАНИЕ: Обнаружен новый порт 8080!'">
+            <button class="admin-btn" onclick="sendEvent()">BROADCAST</button>
+            <button class="admin-btn" onclick="sendPreset('⚠ Vulnerability detected in module SQL!')">Preset: SQL Vuln</button>
+            <button class="admin-btn" onclick="sendPreset('🔍 Hidden account sys_backup created')">Preset: Backdoor</button>
+            <button class="admin-btn" onclick="sendPreset('🚨 DDoS attack in progress!')">Preset: DDoS Alert</button>
+            <button class="admin-btn" onclick="sendPreset('💀 CRITICAL: Server overheating')">Preset: Critical</button>
+        </div>
+
+        <div class="admin-panel" style="margin-top:15px">
+            <h2>🔧 SYSTEM CONTROL</h2>
+            <button class="admin-btn" onclick="resetModules()">Reset All Modules to 0%</button>
+            <button class="admin-btn" onclick="if(confirm('Reset ALL game data?'))location.href='/api/admin/reset'">Hard Reset</button>
+        </div>
+
+        <div class="admin-panel" style="margin-top:15px">
+            <h2>📊 LIVE STATS</h2>
+            <div id="stats" style="font-size:0.95em;line-height:1.8"></div>
         </div>
     </div>
 
     <script>
-        async function updateAdmin() {
-            const res = await fetch('/api/status');
-            const data = await res.json();
-            document.getElementById('current-level').textContent = 'Уровень ' + data.level;
+        async function setLevel(l) {
+            await fetch('/api/admin/set_level', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({level:l})});
+            update();
         }
-
-        async function setLevel(level) {
-            await fetch('/api/admin/set_level', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({level: level})
-            });
-            alert('Уровень переключен на ' + level + '. Здоровье и нагрузка сброшены.');
-            updateAdmin();
+        async function sendEvent() {
+            const t = document.getElementById('event-text').value;
+            if (!t) return;
+            await fetch('/api/admin/event', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})});
+            document.getElementById('event-text').value = '';
+            update();
         }
-
-        async function wipeDatabase() {
-            if (!confirm('ВЫ УВЕРЕНЫ? Это удалит все журналы атак, сообщения в гостевой книге и сбросит игру к начальному состоянию. Это единственный способ убрать бесконечные XSS-алерты без Shell.')) {
-                return;
-            }
-            
-            document.getElementById('wipe-status').textContent = 'Очистка...';
-            const res = await fetch('/api/admin/wipe', {method: 'POST'});
-            const data = await res.json();
-            
-            if (data.success) {
-                document.getElementById('wipe-status').textContent = '✅ Успешно! База данных чиста. Можете возвращаться на главную.';
-                updateAdmin();
-            } else {
-                document.getElementById('wipe-status').textContent = '❌ Ошибка: ' + data.error;
-            }
+        async function sendPreset(t) {
+            await fetch('/api/admin/event', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})});
+            update();
         }
-
-        updateAdmin();
+        async function resetModules() {
+            await fetch('/api/admin/reset_modules', {method:'POST'});
+            update();
+        }
+        async function update() {
+            const r = await fetch('/api/status');
+            const d = await r.json();
+            document.getElementById('current-level').textContent = 'LVL ' + d.level;
+            document.getElementById('stats').innerHTML = `
+                <div>HP: <b style="color:#00ff88">${d.hp}%</b> | LOAD: <b style="color:#00aaff">${d.load}%</b></div>
+                <div>BRUTE: <b style="color:#ffaa00">${d.brute}%</b> | SABOTEUR: <b style="color:${d.saboteur?'#ff0033':'#00ff88'}">${d.saboteur?'ACTIVE':'NO'}</b></div>
+                <div>Modules: SQL ${d.modules.sql}% | XSS ${d.modules.xss}% | AUTH ${d.modules.auth}% | NET ${d.modules.net}%</div>
+            `;
+        }
+        update();
+        setInterval(update, 2000);
     </script>
 </body>
 </html>

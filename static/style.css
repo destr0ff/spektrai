@@ -3,6 +3,7 @@
 @keyframes flicker { 0%,100%{opacity:1} 50%{opacity:0.97} }
 @keyframes scan { 0%{top:-100%} 100%{top:100%} }
 @keyframes blink { 50%{opacity:0} }
+@keyframes pulse { 0%,100%{box-shadow:0 0 5px currentColor} 50%{box-shadow:0 0 20px currentColor} }
 
 body {
     background: #000;
@@ -45,7 +46,7 @@ header {
 /* Метрики */
 .metrics {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 10px;
     margin-bottom: 15px;
 }
@@ -60,25 +61,33 @@ header {
 .bar { width: 100%; height: 8px; background: #001a0d; border: 1px solid #00ff88; margin: 5px 0; overflow: hidden; }
 .fill { height: 100%; transition: width 0.5s; box-shadow: 0 0 8px currentColor; }
 
-/* Модули */
-.modules-bar {
+/* Карта серверов */
+.server-map {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 10px;
     margin-bottom: 15px;
 }
-.mod {
-    border: 1px solid #00aaff;
-    padding: 8px;
-    background: rgba(0,20,40,0.6);
-    display: flex;
-    align-items: center;
-    gap: 8px;
+@media (max-width: 900px) { .server-map { grid-template-columns: repeat(2, 1fr); } }
+
+.server-node {
+    border: 2px solid #00ff88;
+    padding: 12px;
+    background: rgba(0,20,10,0.6);
+    text-align: center;
+    transition: all 0.3s;
+    animation: pulse 2s infinite;
 }
-.mod-name { color: #00aaff; font-weight: bold; font-size: 0.85em; min-width: 40px; }
-.mod-bar { flex: 1; height: 6px; background: #001a2a; border: 1px solid #00aaff; overflow: hidden; }
-.mod-fill { height: 100%; transition: width 0.5s; }
-.mod-val { color: #00aaff; font-size: 0.85em; min-width: 35px; text-align: right; }
+.server-node.online { border-color: #00ff88; color: #00ff88; }
+.server-node.compromised { border-color: #ff0033; color: #ff0033; background: rgba(255,0,51,0.1); }
+.server-node.offline { border-color: #666; color: #666; background: rgba(0,0,0,0.8); animation: none; }
+.server-node.red-ctrl { border-color: #ff0033; box-shadow: 0 0 15px #ff0033; }
+.server-node.green-ctrl { border-color: #00ff88; box-shadow: 0 0 15px #00ff88; }
+
+.srv-name { font-size: 1.2em; font-weight: bold; margin-bottom: 5px; }
+.srv-hp { font-size: 0.9em; margin-bottom: 3px; }
+.srv-status { font-size: 0.8em; opacity: 0.8; }
+.srv-ctrl { font-size: 0.75em; margin-top: 5px; font-weight: bold; }
 
 /* Workspace */
 .workspace { display: grid; grid-template-columns: 2fr 1fr; gap: 15px; }

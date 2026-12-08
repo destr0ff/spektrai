@@ -2,16 +2,17 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER SIEGE v4.0</title>
+    <title>CYBER SIEGE v5.0</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="main">
         <header>
-            <div class="logo">⟁ CYBER SIEGE v4.0</div>
+            <div class="logo">⟁ CYBER SIEGE v5.0</div>
             <div class="op-info">
                 OPERATOR: <span class="op-name">{{ player_name }}</span> | 
-                FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span>
+                FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span> |
+                RANK: <span class="rank" id="rank">Script Kiddie</span>
             </div>
         </header>
 
@@ -31,13 +32,15 @@
                 <div class="val" id="m-cp-txt">100</div>
             </div>
             <div class="metric">
-                <div class="lbl">BRUTE PROG</div>
-                <div class="bar"><div class="fill brute" id="m-brute"></div></div>
-                <div class="val" id="m-brute-txt">0%</div>
+                <div class="lbl">CREDITS</div>
+                <div class="val" id="m-credits">$0</div>
+            </div>
+            <div class="metric">
+                <div class="lbl">XP</div>
+                <div class="val" id="m-xp">0</div>
             </div>
         </div>
 
-        <!-- КАРТА СЕРВЕРОВ -->
         <div class="server-map" id="server-map"></div>
 
         <div class="workspace">
@@ -54,6 +57,10 @@
             </div>
 
             <div class="sidebar">
+                <div class="panel quests-panel">
+                    <div class="panel-title">🎯 ACTIVE QUESTS</div>
+                    <div class="quests-list" id="quests-list"></div>
+                </div>
                 <div class="panel events-panel">
                     <div class="panel-title">⚡ GLOBAL EVENTS</div>
                     <div class="events-list" id="events-list"></div>
@@ -80,7 +87,9 @@
 <span class="h-cmd">exfiltrate --server=db</span> <span class="h-cost">[25 CP]</span>
 <span class="h-cmd">brute --target=sys_backup</span> <span class="h-cost">[20 CP]</span>
 <span class="h-cmd">flood --duration=5</span> <span class="h-cost">[50 CP]</span>
-<span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP, if cracked]</span>
+<span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP]</span>
+<span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
+<span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
 `;
         const HELP_GREEN = `
 <span class="h-cmd">monitor --log=recent</span> <span class="h-cost">[10 CP]</span>
@@ -90,6 +99,8 @@
 <span class="h-cmd">reboot --force</span> <span class="h-cost">[50 CP]</span>
 <span class="h-cmd">kick --user=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
 <span class="h-cmd">change_pass --user=sys_backup --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
+<span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
 `;
 
         document.getElementById('help-content').innerHTML = TEAM === 'red' ? HELP_RED : HELP_GREEN;
@@ -170,6 +181,7 @@
                 }
                 
                 document.getElementById('m-level').textContent = d.level;
+                document.getElementById('rank').textContent = d.rank;
                 
                 document.getElementById('m-load').style.width = d.load + '%';
                 document.getElementById('m-load-txt').textContent = d.load + '%';
@@ -178,10 +190,9 @@
                 document.getElementById('m-cp').style.width = d.cp + '%';
                 document.getElementById('m-cp-txt').textContent = d.cp;
                 
-                document.getElementById('m-brute').style.width = d.brute + '%';
-                document.getElementById('m-brute-txt').textContent = d.brute + '%';
+                document.getElementById('m-credits').textContent = '$' + d.credits;
+                document.getElementById('m-xp').textContent = d.xp;
                 
-                // Карта серверов
                 const map = document.getElementById('server-map');
                 map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
                     const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
@@ -196,13 +207,16 @@
                     `;
                 }).join('');
                 
-                // События
+                const quests = document.getElementById('quests-list');
+                quests.innerHTML = d.quests.length ? d.quests.map(q => 
+                    `<div class="quest"><div class="quest-type">${q.type.toUpperCase()}</div><div class="quest-q">${escapeHtml(q.question)}</div><div class="quest-reward">+${q.reward_cp} CP, +$${q.reward_credits}</div></div>`
+                ).join('') : '<div class="ev-muted">No active quests</div>';
+                
                 const ev = document.getElementById('events-list');
                 ev.innerHTML = d.events.length ? d.events.map(e => 
                     `<div class="ev"><span class="ev-time">${e.time}</span> ${escapeHtml(e.text)}</div>`
                 ).join('') : '<div class="ev-muted">No events</div>';
                 
-                // Предупреждения
                 if (d.saboteur && TEAM === 'green') {
                     if (!document.getElementById('sab-warn')) {
                         const w = document.createElement('div');
@@ -231,9 +245,8 @@
             } catch(e) {}
         }
 
-        // Boot sequence
-        print('<span class="boot">[BOOT] CYBER SIEGE v4.0 initialized...</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Multi-server network detected: web, db, backup, admin, core</span>', 'boot-line');
+        print('<span class="boot">[BOOT] CYBER SIEGE v5.0 initialized...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Quest system active. Dynamic events enabled.</span>', 'boot-line');
         print('<span class="boot">[BOOT] Session established. Welcome, operator.</span>', 'boot-line');
         print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> for commands.</span>', 'boot-line');
         print('', '');

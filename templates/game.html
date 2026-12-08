@@ -2,153 +2,135 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Игра — Атака и Защита</title>
+    <title>Атака и Защита: Реальный полигон</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎮 Атака и Защита</h1>
+            <h1>🎯 Полигон ИИ: Атака и Защита</h1>
             <div class="player-info">
-                Привет, <strong>{{ player_name }}</strong>! 
-                Ты в команде 
-                <span class="team-badge {{ team }}">
-                    {% if team == 'red' %}🔴 Красных{% else %}🟢 Зелёных{% endif %}
-                </span>
+                Игрок: <strong>{{ player_name }}</strong> | 
+                Команда: <span class="team-badge {{ team }}">{% if team == 'red' %}🔴 Атакующие{% else %}🟢 Защитники{% endif %}</span>
             </div>
         </div>
 
-        <!-- Общая информация -->
         <div class="status-panel">
-            <div class="status-item">
-                <div class="label">Уровень защиты</div>
-                <div class="value" id="level">-</div>
-            </div>
+            <div class="status-item"><div class="label">Уровень защиты</div><div class="value" id="level">-</div></div>
             <div class="status-item">
                 <div class="label">Здоровье сайта</div>
-                <div class="health-bar">
-                    <div class="health-fill" id="health-fill"></div>
-                </div>
+                <div class="health-bar"><div class="health-fill" id="health-fill"></div></div>
                 <div class="value" id="health">-</div>
             </div>
-            <div class="status-item">
-                <div class="label">Всего атак</div>
-                <div class="value" id="total-attacks">-</div>
-            </div>
-            <div class="status-item">
-                <div class="label">Заблокировано</div>
-                <div class="value green-text" id="blocked">-</div>
-            </div>
-            <div class="status-item">
-                <div class="label">Прорвалось</div>
-                <div class="value red-text" id="successful">-</div>
-            </div>
         </div>
 
-        <!-- Панель для красных (атакующих) -->
+        <!-- ПАНЕЛЬ АТАКУЮЩИХ -->
         {% if team == 'red' %}
         <div class="team-panel red-panel">
-            <h2>🔴 Панель атакующих</h2>
-            <p>Выбери тип атаки и нажми кнопку:</p>
-            <div class="attack-buttons">
-                <button class="attack-btn" onclick="attack('ddos')">
-                    💥 DDoS-атака<br><small>Много запросов</small>
-                </button>
-                <button class="attack-btn" onclick="attack('sql_injection')">
-                    💉 SQL-инъекция<br><small>Взлом базы данных</small>
-                </button>
-                <button class="attack-btn" onclick="attack('xss')">
-                    🎭 XSS-атака<br><small>Внедрение скриптов</small>
-                </button>
-                <button class="attack-btn" onclick="attack('brute_force')">
-                    🔑 Перебор паролей<br><small>Brute force</small>
-                </button>
+            <h2>🔴 Инструменты взлома</h2>
+            <p>Введи полезную нагрузку (payload) и нажми "Атаковать". Подсказки ниже!</p>
+            
+            <div class="attack-box">
+                <h3>1. SQL-инъекция (Взлом базы данных)</h3>
+                <p><small>Цель: Найти секретные файлы. Попробуй ввести: <code>' OR '1'='1</code></small></p>
+                <input type="text" id="sql-payload" placeholder="Введи запрос, например: admin">
+                <button class="attack-btn" onclick="attack('sql_injection', document.getElementById('sql-payload').value)">💉 Выполнить SQL-запрос</button>
+            </div>
+
+            <div class="attack-box">
+                <h3>2. XSS (Межсайтовый скриптинг)</h3>
+                <p><small>Цель: Заставить сайт выполнить код. Попробуй: <code>&lt;img src=x onerror=alert('ВЗЛОМ!')&gt;</code></small></p>
+                <input type="text" id="xss-payload" placeholder="Введи HTML/JS код">
+                <button class="attack-btn" onclick="attack('xss', document.getElementById('xss-payload').value)">🎭 Опубликовать сообщение</button>
+            </div>
+
+            <div class="attack-box">
+                <h3>3. Brute Force (Перебор паролей)</h3>
+                <p><small>Цель: Подобрать пароль админа. (Подсказка: он простой, из 8 символов)</small></p>
+                <input type="text" id="bf-payload" placeholder="Введи пароль">
+                <button class="attack-btn" onclick="attack('brute_force', document.getElementById('bf-payload').value)">🔑 Попытаться войти</button>
+            </div>
+
+            <div class="attack-box">
+                <h3>4. DDoS (Отказ в обслуживании)</h3>
+                <p><small>Цель: Отправить много запросов и перегрузить сервер.</small></p>
+                <button class="attack-btn" onclick="attack('ddos', 'flood')">💥 Начать флуд-атаку</button>
             </div>
         </div>
         {% endif %}
 
-        <!-- Панель для зелёных (защитников) -->
+        <!-- ПАНЕЛЬ ЗАЩИТНИКОВ -->
         {% if team == 'green' %}
         <div class="team-panel green-panel">
-            <h2>🟢 Панель защитников</h2>
-            <p>Укрепляй защиту сайта:</p>
-            <button class="defend-btn" onclick="defend()">
-                🛡️ Усилить защиту (+5% здоровья)
-            </button>
+            <h2>🟢 Центр управления защитой</h2>
+            <p>Следи за логами. Если здоровье падает, применяй меры!</p>
+            <button class="defend-btn" onclick="defend()">🛡️ Перезагрузить системы защиты (+10% здоровья)</button>
+            
+            <h3 style="margin-top: 20px;">📋 Доска объявлений (проверь на XSS!)</h3>
+            <div class="guestbook" id="guestbook">
+                {% for msg in messages %}
+                    <div class="msg-item">{{ msg | safe }}</div>
+                {% endfor %}
+            </div>
         </div>
         {% endif %}
 
-        <!-- Журнал последних атак -->
         <div class="log-panel">
-            <h2>📜 Журнал событий</h2>
+            <h2>📜 Журнал инцидентов</h2>
             <div id="log-list" class="log-list"></div>
         </div>
     </div>
 
     <script>
-        // Обновляем статус каждые 2 секунды
         async function updateStatus() {
-            const response = await fetch('/api/status');
-            const data = await response.json();
-            
+            const res = await fetch('/api/status');
+            const data = await res.json();
             document.getElementById('level').textContent = 'Уровень ' + data.level;
             document.getElementById('health').textContent = data.site_health + '%';
             document.getElementById('health-fill').style.width = data.site_health + '%';
-            document.getElementById('total-attacks').textContent = data.total_attacks;
-            document.getElementById('blocked').textContent = data.blocked;
-            document.getElementById('successful').textContent = data.successful;
             
-            // Журнал
-            const logList = document.getElementById('log-list');
-            logList.innerHTML = data.recent_logs.map(log => `
+            document.getElementById('log-list').innerHTML = data.recent_logs.map(log => `
                 <div class="log-item ${log.success ? 'success' : 'blocked'}">
                     <span class="log-time">${log.time}</span>
-                    <strong>${log.attacker}</strong> 
-                    атаковал (${log.type}) — 
-                    ${log.success ? '❌ ПРОРЫВ!' : '✅ ' + (log.blocked_by || 'заблокировано')}
+                    <strong>${log.attacker}</strong> использовал ${log.type}: 
+                    ${log.success ? '❌ УСПЕХ' : '✅ ЗАБЛОКИРОВОНО'} 
+                    <br><small style="color:#ccc">${log.details}</small>
                 </div>
             `).join('');
         }
         
-        async function attack(type) {
-            const response = await fetch('/api/attack', {
+        async function attack(type, payload) {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = 'Отправка...';
+            
+            const res = await fetch('/api/attack', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({type: type})
+                body: JSON.stringify({type: type, payload: payload})
             });
-            const data = await response.json();
+            const data = await res.json();
             
-            if (data.success) {
-                showNotification('💥 Атака прошла! Сайт пострадал.', 'red');
+            if(data.success) {
+                alert('🎯 АТАКА УСПЕШНА!\n' + data.details);
             } else {
-                showNotification('🛡️ Атака отражена: ' + data.blocked_by, 'green');
+                alert('🛡️ АТАКА ОТРАЖЕНА!\n' + data.details);
             }
+            
+            btn.disabled = false;
+            btn.textContent = btn.textContent.replace('Отправка...', 'Выполнить');
             updateStatus();
         }
         
         async function defend() {
-            const response = await fetch('/api/defend', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            });
-            const data = await response.json();
-            if (data.success) {
-                showNotification(data.message, 'green');
-                updateStatus();
-            }
+            const res = await fetch('/api/defend', {method: 'POST'});
+            const data = await res.json();
+            alert(data.message);
+            updateStatus();
         }
         
-        function showNotification(text, color) {
-            const notif = document.createElement('div');
-            notif.className = 'notification ' + color;
-            notif.textContent = text;
-            document.body.appendChild(notif);
-            setTimeout(() => notif.remove(), 3000);
-        }
-        
-        // Запускаем обновление сразу и каждые 2 секунды
         updateStatus();
-        setInterval(updateStatus, 2000);
+        setInterval(updateStatus, 3000);
     </script>
 </body>
 </html>

@@ -159,7 +159,7 @@ def attack():
     elif attack_type == 'xss':
         success, details = check_xss(payload)
     elif attack_type == 'brute_force':
-        success, details = check_brute_force(session.sid, payload)
+       success, details = check_brute_force(session['player_name'], payload)
     elif attack_type == 'ddos':
         level = get_state().current_level
         if level == 1:

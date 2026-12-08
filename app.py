@@ -247,10 +247,6 @@ def reset_game():
     db.session.commit()
     return jsonify({'success': True})
 
-   if __name__ == '__main__':
-       # Узнаём порт, который выдал Render (или используем 5000 для твоего компьютера)
-       port = int(os.environ.get('PORT', 5000))
-       
-       # host='0.0.0.0' открывает доступ из интернета
-       # debug=False отключает автоперезагрузку, которая ломает сервер в облаке
-       app.run(host='0.0.0.0', port=port, debug=False)
+  if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port, debug=False)

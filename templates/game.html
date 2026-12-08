@@ -2,13 +2,13 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER SIEGE</title>
+    <title>CYBER SIEGE v4.0</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="main">
         <header>
-            <div class="logo">⟁ CYBER SIEGE v3.0</div>
+            <div class="logo">⟁ CYBER SIEGE v4.0</div>
             <div class="op-info">
                 OPERATOR: <span class="op-name">{{ player_name }}</span> | 
                 FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span>
@@ -19,11 +19,6 @@
             <div class="metric">
                 <div class="lbl">THREAT LVL</div>
                 <div class="val" id="m-level">1</div>
-            </div>
-            <div class="metric">
-                <div class="lbl">SYSTEM HP</div>
-                <div class="bar"><div class="fill hp" id="m-hp"></div></div>
-                <div class="val" id="m-hp-txt">100%</div>
             </div>
             <div class="metric">
                 <div class="lbl">CPU LOAD</div>
@@ -42,7 +37,8 @@
             </div>
         </div>
 
-        <div class="modules-bar" id="modules-bar"></div>
+        <!-- КАРТА СЕРВЕРОВ -->
+        <div class="server-map" id="server-map"></div>
 
         <div class="workspace">
             <div class="terminal-wrap">
@@ -78,17 +74,19 @@
         let histIdx = -1;
 
         const HELP_RED = `
-<span class="h-cmd">scan --target=&lt;db|web|auth|sys_backup&gt;</span> <span class="h-cost">[10 CP]</span>
-<span class="h-cmd">inject --payload="&lt;sql_code&gt;"</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">xss --payload="&lt;script&gt;...&lt;/script&gt;"</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">brute --target=&lt;user&gt;</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">scan --target=&lt;web|db|backup|admin|core&gt;</span> <span class="h-cost">[10 CP]</span>
+<span class="h-cmd">exploit --server=&lt;name&gt; --type=&lt;sqli|xss&gt; --payload="&lt;code&gt;"</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">deface --server=web --msg="&lt;message&gt;"</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">exfiltrate --server=db</span> <span class="h-cost">[25 CP]</span>
+<span class="h-cmd">brute --target=sys_backup</span> <span class="h-cost">[20 CP]</span>
 <span class="h-cmd">flood --duration=5</span> <span class="h-cost">[50 CP]</span>
 <span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP, if cracked]</span>
 `;
         const HELP_GREEN = `
 <span class="h-cmd">monitor --log=recent</span> <span class="h-cost">[10 CP]</span>
-<span class="h-cmd">patch --module=&lt;sql|xss|auth|net&gt;</span> <span class="h-cost">[20 CP]</span>
-<span class="h-cmd">rate_limit --threshold=strict</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">patch --server=&lt;name&gt; --module=&lt;sql|xss|auth|net&gt;</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">isolate --server=&lt;name&gt;</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">restore --server=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
 <span class="h-cmd">reboot --force</span> <span class="h-cost">[50 CP]</span>
 <span class="h-cmd">kick --user=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
 <span class="h-cmd">change_pass --user=sys_backup --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
@@ -164,11 +162,14 @@
                 const res = await fetch('/api/status');
                 const d = await res.json();
                 
-                document.getElementById('m-level').textContent = d.level;
+                if (d.game_over) {
+                    print(`<span class="out-err">═══ GAME OVER ═══</span>`, '');
+                    print(`<span class="out-err">WINNER: ${d.winner.toUpperCase()} TEAM</span>`, '');
+                    input.disabled = true;
+                    return;
+                }
                 
-                document.getElementById('m-hp').style.width = d.hp + '%';
-                document.getElementById('m-hp-txt').textContent = d.hp + '%';
-                document.getElementById('m-hp').style.background = d.hp < 30 ? '#ff0033' : d.hp < 60 ? '#ffaa00' : '#00ff88';
+                document.getElementById('m-level').textContent = d.level;
                 
                 document.getElementById('m-load').style.width = d.load + '%';
                 document.getElementById('m-load-txt').textContent = d.load + '%';
@@ -180,11 +181,20 @@
                 document.getElementById('m-brute').style.width = d.brute + '%';
                 document.getElementById('m-brute-txt').textContent = d.brute + '%';
                 
-                // Модули
-                const mb = document.getElementById('modules-bar');
-                mb.innerHTML = Object.entries(d.modules).map(([k, v]) => 
-                    `<div class="mod"><span class="mod-name">${k.toUpperCase()}</span><div class="mod-bar"><div class="mod-fill" style="width:${v}%;background:${v<40?'#ff0033':v<80?'#ffaa00':'#00ff88'}"></div></div><span class="mod-val">${v}%</span></div>`
-                ).join('');
+                // Карта серверов
+                const map = document.getElementById('server-map');
+                map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
+                    const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
+                    const controlClass = info.controlled === 'red' ? 'red-ctrl' : info.controlled === 'green' ? 'green-ctrl' : '';
+                    return `
+                        <div class="server-node ${statusClass} ${controlClass}">
+                            <div class="srv-name">${name.toUpperCase()}</div>
+                            <div class="srv-hp">HP: ${info.hp}%</div>
+                            <div class="srv-status">${info.status}</div>
+                            ${info.controlled ? `<div class="srv-ctrl">${info.controlled}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
                 
                 // События
                 const ev = document.getElementById('events-list');
@@ -198,7 +208,7 @@
                         const w = document.createElement('div');
                         w.id = 'sab-warn';
                         w.className = 'alert-banner';
-                        w.innerHTML = '⚠ SABOTEUR DETECTED IN SYSTEM. Use: scan --internal / kick --user=&lt;name&gt;';
+                        w.innerHTML = '⚠ SABOTEUR DETECTED. Use: kick --user=&lt;name&gt;';
                         document.querySelector('.workspace').prepend(w);
                     }
                 }
@@ -222,8 +232,8 @@
         }
 
         // Boot sequence
-        print('<span class="boot">[BOOT] CYBER SIEGE v3.0 initialized...</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Connecting to server...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] CYBER SIEGE v4.0 initialized...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Multi-server network detected: web, db, backup, admin, core</span>', 'boot-line');
         print('<span class="boot">[BOOT] Session established. Welcome, operator.</span>', 'boot-line');
         print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> for commands.</span>', 'boot-line');
         print('', '');

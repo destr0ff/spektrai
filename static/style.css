@@ -235,3 +235,38 @@ header {
     font-family: inherit;
     margin: 10px 0;
 }
+
+/* Квесты */
+.quests-panel { border-color: #ffaa00; }
+.quests-panel .panel-title { color: #ffaa00; border-bottom-color: #ffaa00; }
+
+.quest {
+    background: rgba(255,170,0,0.1);
+    border: 1px solid #ffaa00;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+}
+.quest-type {
+    color: #ffaa00;
+    font-weight: bold;
+    font-size: 0.85em;
+    margin-bottom: 5px;
+}
+.quest-q {
+    color: #ffcc66;
+    font-size: 0.9em;
+    margin-bottom: 5px;
+    word-break: break-word;
+}
+.quest-reward {
+    color: #88ff88;
+    font-size: 0.8em;
+}
+
+/* Ранг */
+.rank {
+    color: #ffaa00;
+    font-weight: bold;
+    text-shadow: 0 0 5px #ffaa00;
+}

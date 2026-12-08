@@ -2,70 +2,78 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Панель педагога</title>
+    <title>Admin Panel - CYBER_RANGE</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>👨‍🏫 Панель педагога</h1>
-        
-        <div class="admin-panel">
-            <h2>Текущий уровень защиты</h2>
-            <div class="level-display" id="current-level">-</div>
-            
-            <h3>Переключить уровень:</h3>
-            <div class="level-buttons">
-                <button class="level-btn" onclick="setLevel(1)">
-                    Уровень 1<br><small>Без защиты</small>
-                </button>
-                <button class="level-btn" onclick="setLevel(2)">
-                    Уровень 2<br><small>Rate limiting</small>
-                </button>
-                <button class="level-btn" onclick="setLevel(3)">
-                    Уровень 3<br><small>WAF (SQL, XSS)</small>
-                </button>
-                <button class="level-btn" onclick="setLevel(4)">
-                    Уровень 4<br><small>Максимальная защита</small>
-                </button>
+    <div class="main-container">
+        <header>
+            <h1>👨‍🏫 ПАНЕЛЬ ПЕДАГОГА (ADMIN)</h1>
+            <p style="color: #8b949e;">Управление учебным полигоном</p>
+        </header>
+
+        <div class="dashboard">
+            <div class="panel">
+                <h2>⚙️ Управление уровнями</h2>
+                <div class="tool">
+                    <label>Текущий уровень защиты: <span id="current-level" style="color: #58a6ff; font-size: 1.2em;">-</span></label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                        <button onclick="setLevel(1)">Уровень 1 (Без защиты)</button>
+                        <button onclick="setLevel(2)">Уровень 2 (Rate Limit)</button>
+                        <button onclick="setLevel(3)">Уровень 3 (WAF)</button>
+                        <button onclick="setLevel(4)">Уровень 4 (Максимум)</button>
+                    </div>
+                </div>
             </div>
-            
-            <h3>Игроки:</h3>
-            <div id="players-info"></div>
-            
-            <h3>Управление:</h3>
-            <button class="reset-btn" onclick="resetGame()">🔄 Сбросить игру</button>
+
+            <div class="panel">
+                <h2>🚨 АВАРИЙНОЕ УПРАВЛЕНИЕ</h2>
+                <div class="tool">
+                    <label style="color: #ff4757; font-weight: bold;">Внимание! Это удалит ВСЕ логи, взломы и вредоносный код (например, бесконечные alert).</label>
+                    <button class="danger-btn" onclick="wipeDatabase()" style="margin-top: 10px; font-size: 1.1em;">
+                        💥 ПОЛНЫЙ СБРОС БАЗЫ ДАННЫХ
+                    </button>
+                    <p id="wipe-status" style="margin-top: 10px; color: #2ed573;"></p>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
         async function updateAdmin() {
-            const response = await fetch('/api/status');
-            const data = await response.json();
+            const res = await fetch('/api/status');
+            const data = await res.json();
             document.getElementById('current-level').textContent = 'Уровень ' + data.level;
-            document.getElementById('players-info').innerHTML = `
-                🔴 Красных: <strong>${data.red_players}</strong> | 
-                🟢 Зелёных: <strong>${data.green_players}</strong>
-            `;
         }
-        
+
         async function setLevel(level) {
-            if (!confirm('Переключить на уровень ' + level + '? Здоровье сайта восстановится.')) return;
             await fetch('/api/admin/set_level', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({level: level})
             });
+            alert('Уровень переключен на ' + level + '. Здоровье и нагрузка сброшены.');
             updateAdmin();
         }
-        
-        async function resetGame() {
-            if (!confirm('Сбросить всю игру? Все игроки и логи будут удалены!')) return;
-            await fetch('/api/admin/reset', {method: 'POST'});
-            updateAdmin();
+
+        async function wipeDatabase() {
+            if (!confirm('ВЫ УВЕРЕНЫ? Это удалит все журналы атак, сообщения в гостевой книге и сбросит игру к начальному состоянию. Это единственный способ убрать бесконечные XSS-алерты без Shell.')) {
+                return;
+            }
+            
+            document.getElementById('wipe-status').textContent = 'Очистка...';
+            const res = await fetch('/api/admin/wipe', {method: 'POST'});
+            const data = await res.json();
+            
+            if (data.success) {
+                document.getElementById('wipe-status').textContent = '✅ Успешно! База данных чиста. Можете возвращаться на главную.';
+                updateAdmin();
+            } else {
+                document.getElementById('wipe-status').textContent = '❌ Ошибка: ' + data.error;
+            }
         }
-        
+
         updateAdmin();
-        setInterval(updateAdmin, 2000);
     </script>
 </body>
 </html>

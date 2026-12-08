@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель педагога</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>👨‍🏫 Панель педагога</h1>
+        
+        <div class="admin-panel">
+            <h2>Текущий уровень защиты</h2>
+            <div class="level-display" id="current-level">-</div>
+            
+            <h3>Переключить уровень:</h3>
+            <div class="level-buttons">
+                <button class="level-btn" onclick="setLevel(1)">
+                    Уровень 1<br><small>Без защиты</small>
+                </button>
+                <button class="level-btn" onclick="setLevel(2)">
+                    Уровень 2<br><small>Rate limiting</small>
+                </button>
+                <button class="level-btn" onclick="setLevel(3)">
+                    Уровень 3<br><small>WAF (SQL, XSS)</small>
+                </button>
+                <button class="level-btn" onclick="setLevel(4)">
+                    Уровень 4<br><small>Максимальная защита</small>
+                </button>
+            </div>
+            
+            <h3>Игроки:</h3>
+            <div id="players-info"></div>
+            
+            <h3>Управление:</h3>
+            <button class="reset-btn" onclick="resetGame()">🔄 Сбросить игру</button>
+        </div>
+    </div>
+
+    <script>
+        async function updateAdmin() {
+            const response = await fetch('/api/status');
+            const data = await response.json();
+            document.getElementById('current-level').textContent = 'Уровень ' + data.level;
+            document.getElementById('players-info').innerHTML = `
+                🔴 Красных: <strong>${data.red_players}</strong> | 
+                🟢 Зелёных: <strong>${data.green_players}</strong>
+            `;
+        }
+        
+        async function setLevel(level) {
+            if (!confirm('Переключить на уровень ' + level + '? Здоровье сайта восстановится.')) return;
+            await fetch('/api/admin/set_level', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({level: level})
+            });
+            updateAdmin();
+        }
+        
+        async function resetGame() {
+            if (!confirm('Сбросить всю игру? Все игроки и логи будут удалены!')) return;
+            await fetch('/api/admin/reset', {method: 'POST'});
+            updateAdmin();
+        }
+        
+        updateAdmin();
+        setInterval(updateAdmin, 2000);
+    </script>
+</body>
+</html>

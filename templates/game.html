@@ -2,169 +2,234 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER_RANGE: Attack & Defense</title>
+    <title>CYBER SIEGE</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="main-container">
+    <div class="main">
         <header>
-            <h1>🌐 CYBER_RANGE v2.1</h1>
-            <div class="player-badge">
-                OPERATOR: <span class="highlight">{{ player_name }}</span> | 
-                FACTION: <span class="faction {{ team }}">{% if team == 'red' %}🔴 RED TEAM (ATTACK){% else %}🟢 GREEN TEAM (DEFENSE){% endif %}</span>
+            <div class="logo">⟁ CYBER SIEGE v3.0</div>
+            <div class="op-info">
+                OPERATOR: <span class="op-name">{{ player_name }}</span> | 
+                FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span>
             </div>
         </header>
 
-        <div class="dashboard">
-            <div class="metrics-panel">
-                <div class="metric">
-                    <div class="label">THREAT LEVEL</div>
-                    <div class="value" id="level">LVL 1</div>
+        <div class="metrics">
+            <div class="metric">
+                <div class="lbl">THREAT LVL</div>
+                <div class="val" id="m-level">1</div>
+            </div>
+            <div class="metric">
+                <div class="lbl">SYSTEM HP</div>
+                <div class="bar"><div class="fill hp" id="m-hp"></div></div>
+                <div class="val" id="m-hp-txt">100%</div>
+            </div>
+            <div class="metric">
+                <div class="lbl">CPU LOAD</div>
+                <div class="bar"><div class="fill load" id="m-load"></div></div>
+                <div class="val" id="m-load-txt">0%</div>
+            </div>
+            <div class="metric">
+                <div class="lbl">COMPUTE PTS</div>
+                <div class="bar"><div class="fill cp" id="m-cp"></div></div>
+                <div class="val" id="m-cp-txt">100</div>
+            </div>
+            <div class="metric">
+                <div class="lbl">BRUTE PROG</div>
+                <div class="bar"><div class="fill brute" id="m-brute"></div></div>
+                <div class="val" id="m-brute-txt">0%</div>
+            </div>
+        </div>
+
+        <div class="modules-bar" id="modules-bar"></div>
+
+        <div class="workspace">
+            <div class="terminal-wrap">
+                <div class="term-header">
+                    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+                    <span class="term-title">root@cybersiege:~#</span>
                 </div>
-                <div class="metric">
-                    <div class="label">SYSTEM HEALTH</div>
-                    <div class="bar-container"><div class="bar health" id="health-bar"></div></div>
-                    <div class="value" id="health-text">100%</div>
-                </div>
-                <div class="metric">
-                    <div class="label">CPU LOAD</div>
-                    <div class="bar-container"><div class="bar load" id="load-bar"></div></div>
-                    <div class="value" id="load-text">0%</div>
+                <div class="terminal" id="terminal"></div>
+                <div class="input-line">
+                    <span class="prompt" id="prompt">{{ '>' if team == 'red' else '$' }}</span>
+                    <input type="text" id="cmd-input" autocomplete="off" spellcheck="false" placeholder="Type command... (try 'help')">
                 </div>
             </div>
 
-            {% if team == 'red' %}
-            <div class="panel attack-panel">
-                <h2>⚔️ EXPLOIT TERMINAL</h2>
-                <div class="tool">
-                    <label>SQL Injection (Target: DB)</label>
-                    <input type="text" id="sql-payload" placeholder="e.g., ' OR '1'='1">
-                    <button onclick="attack('sql_injection', document.getElementById('sql-payload').value)">EXECUTE</button>
+            <div class="sidebar">
+                <div class="panel events-panel">
+                    <div class="panel-title">⚡ GLOBAL EVENTS</div>
+                    <div class="events-list" id="events-list"></div>
                 </div>
-                <div class="tool">
-                    <label>XSS (Target: Frontend)</label>
-                    <input type="text" id="xss-payload" placeholder="e.g., <img src=x onerror=alert(1)>">
-                    <button onclick="attack('xss', document.getElementById('xss-payload').value)">INJECT</button>
-                </div>
-                <div class="tool">
-                    <label>Brute Force (Target: Auth)</label>
-                    <input type="text" id="bf-payload" placeholder="e.g., admin123">
-                    <button onclick="attack('brute_force', document.getElementById('bf-payload').value)">CRACK</button>
-                </div>
-                <div class="tool">
-                    <label>DDoS Flood (Target: Network)</label>
-                    <button class="danger-btn" onclick="attack('ddos', 'FLOOD_PACKETS')">INITIATE FLOOD</button>
-                </div>
-            </div>
-            {% endif %}
-
-            {% if team == 'green' %}
-            <div class="panel defense-panel">
-                <h2>🛡️ SOC COMMAND CENTER</h2>
-                <div class="tool">
-                    <label>Web Application Firewall (WAF)</label>
-                    <button id="btn-waf" onclick="defend('waf')">TOGGLE WAF [OFF]</button>
-                </div>
-                <div class="tool">
-                    <label>Rate Limiting (Anti-DDoS)</label>
-                    <button id="btn-rl" onclick="defend('ratelimit')">TOGGLE RATE LIMIT [OFF]</button>
-                </div>
-                <div class="tool">
-                    <label>Emergency System Reboot (Clears Load, +HP)</label>
-                    <button id="btn-reboot" class="danger-btn" onclick="defend('reboot')">INITIATE REBOOT</button>
-                    <small id="reboot-timer" style="color: #ff4757;"></small>
-                </div>
-                <div class="tool">
-                    <label>Clear Guestbook (Remove XSS Payloads)</label>
-                    <button id="btn-clear" onclick="defend('clear_guestbook')">PURGE GUESTBOOK</button>
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="panel console-panel">
-                <h2>📟 SYSTEM LOGS (LIVE)</h2>
-                <div class="terminal" id="terminal">
-                    <div class="log-line">System initialized. Monitoring network traffic...</div>
+                <div class="panel help-panel">
+                    <div class="panel-title">📖 COMMANDS</div>
+                    <div class="help-content" id="help-content"></div>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
-        async function updateStatus() {
-            const res = await fetch('/api/status');
-            const data = await res.json();
-            
-            document.getElementById('level').textContent = 'LVL ' + data.level;
-            
-            const hp = data.site_health;
-            document.getElementById('health-text').textContent = hp + '%';
-            document.getElementById('health-bar').style.width = hp + '%';
-            document.getElementById('health-bar').style.background = hp < 30 ? '#ff4757' : '#2ed573';
-            
-            const load = data.server_load;
-            document.getElementById('load-text').textContent = load + '%';
-            document.getElementById('load-bar').style.width = load + '%';
-            document.getElementById('load-bar').style.background = load > 70 ? '#ff4757' : '#ffa502';
+        const TEAM = '{{ team }}';
+        const term = document.getElementById('terminal');
+        const input = document.getElementById('cmd-input');
+        let cmdHistory = [];
+        let histIdx = -1;
 
-            if ('{{ team }}' === 'green') {
-                document.getElementById('btn-waf').textContent = `TOGGLE WAF [${data.waf ? 'ON' : 'OFF'}]`;
-                document.getElementById('btn-waf').style.borderColor = data.waf ? '#2ed573' : '#555';
-                
-                document.getElementById('btn-rl').textContent = `TOGGLE RATE LIMIT [${data.ratelimit ? 'ON' : 'OFF'}]`;
-                document.getElementById('btn-rl').style.borderColor = data.ratelimit ? '#2ed573' : '#555';
-            }
+        const HELP_RED = `
+<span class="h-cmd">scan --target=&lt;db|web|auth|sys_backup&gt;</span> <span class="h-cost">[10 CP]</span>
+<span class="h-cmd">inject --payload="&lt;sql_code&gt;"</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">xss --payload="&lt;script&gt;...&lt;/script&gt;"</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">brute --target=&lt;user&gt;</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">flood --duration=5</span> <span class="h-cost">[50 CP]</span>
+<span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP, if cracked]</span>
+`;
+        const HELP_GREEN = `
+<span class="h-cmd">monitor --log=recent</span> <span class="h-cost">[10 CP]</span>
+<span class="h-cmd">patch --module=&lt;sql|xss|auth|net&gt;</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">rate_limit --threshold=strict</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">reboot --force</span> <span class="h-cost">[50 CP]</span>
+<span class="h-cmd">kick --user=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
+<span class="h-cmd">change_pass --user=sys_backup --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
+`;
 
-            const term = document.getElementById('terminal');
-            term.innerHTML = data.recent_logs.reverse().map(log => 
-                `<div class="log-line ${log.includes('BLOCKED') || log.includes('DEFENSE') ? 'success' : (log.includes('BREACHED') || log.includes('OVERWHELMED') ? 'error' : 'info')}">${log}</div>`
-            ).join('');
+        document.getElementById('help-content').innerHTML = TEAM === 'red' ? HELP_RED : HELP_GREEN;
+
+        function print(text, cls = '') {
+            const div = document.createElement('div');
+            div.className = 'line ' + cls;
+            div.innerHTML = text;
+            term.appendChild(div);
             term.scrollTop = term.scrollHeight;
+            while (term.children.length > 200) term.removeChild(term.firstChild);
         }
-        
-        async function attack(type, payload) {
-            const btn = event.target;
-            btn.disabled = true;
-            btn.textContent = 'PROCESSING...';
-            
-            const res = await fetch('/api/attack', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({type: type, payload: payload})
-            });
-            const data = await res.json();
-            
-            if(data.success) {
-                alert('🎯 EXPLOIT SUCCESSFUL!\n' + data.details);
-            } else {
-                alert('🛡️ EXPLOIT MITIGATED!\n' + data.details);
+
+        function printCmd(cmd, out, success) {
+            print(`<span class="prompt-out">${TEAM === 'red' ? '>' : '$'}</span> ${escapeHtml(cmd)}`, 'cmd-line');
+            const cls = success ? 'out-ok' : (out.includes('BLOCKED') || out.includes('ERROR') || out.includes('FAILED') ? 'out-err' : 'out-info');
+            print(escapeHtml(out).replace(/\n/g, '<br>'), cls);
+        }
+
+        function escapeHtml(s) {
+            return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+
+        input.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                const cmd = input.value.trim();
+                if (!cmd) return;
+                cmdHistory.unshift(cmd);
+                histIdx = -1;
+                input.value = '';
+                
+                if (cmd === 'help') {
+                    print('<span class="h-title">═══ AVAILABLE COMMANDS ═══</span>', 'out-info');
+                    print(TEAM === 'red' ? HELP_RED : HELP_GREEN, 'out-info');
+                    return;
+                }
+                if (cmd === 'clear') { term.innerHTML = ''; return; }
+                
+                try {
+                    const res = await fetch('/api/command', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({command: cmd})
+                    });
+                    const data = await res.json();
+                    printCmd(cmd, data.output, data.success);
+                } catch (e) {
+                    printCmd(cmd, '[NET ERROR] Connection lost', false);
+                }
+            } else if (e.key === 'ArrowUp') {
+                if (histIdx < cmdHistory.length - 1) {
+                    histIdx++;
+                    input.value = cmdHistory[histIdx];
+                }
+                e.preventDefault();
+            } else if (e.key === 'ArrowDown') {
+                if (histIdx > 0) {
+                    histIdx--;
+                    input.value = cmdHistory[histIdx];
+                } else {
+                    histIdx = -1;
+                    input.value = '';
+                }
+                e.preventDefault();
             }
-            
-            btn.disabled = false;
-            btn.textContent = type === 'ddos' ? 'INITIATE FLOOD' : 'EXECUTE';
-            updateStatus();
+        });
+
+        async function updateStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const d = await res.json();
+                
+                document.getElementById('m-level').textContent = d.level;
+                
+                document.getElementById('m-hp').style.width = d.hp + '%';
+                document.getElementById('m-hp-txt').textContent = d.hp + '%';
+                document.getElementById('m-hp').style.background = d.hp < 30 ? '#ff0033' : d.hp < 60 ? '#ffaa00' : '#00ff88';
+                
+                document.getElementById('m-load').style.width = d.load + '%';
+                document.getElementById('m-load-txt').textContent = d.load + '%';
+                document.getElementById('m-load').style.background = d.load > 70 ? '#ff0033' : d.load > 40 ? '#ffaa00' : '#00aaff';
+                
+                document.getElementById('m-cp').style.width = d.cp + '%';
+                document.getElementById('m-cp-txt').textContent = d.cp;
+                
+                document.getElementById('m-brute').style.width = d.brute + '%';
+                document.getElementById('m-brute-txt').textContent = d.brute + '%';
+                
+                // Модули
+                const mb = document.getElementById('modules-bar');
+                mb.innerHTML = Object.entries(d.modules).map(([k, v]) => 
+                    `<div class="mod"><span class="mod-name">${k.toUpperCase()}</span><div class="mod-bar"><div class="mod-fill" style="width:${v}%;background:${v<40?'#ff0033':v<80?'#ffaa00':'#00ff88'}"></div></div><span class="mod-val">${v}%</span></div>`
+                ).join('');
+                
+                // События
+                const ev = document.getElementById('events-list');
+                ev.innerHTML = d.events.length ? d.events.map(e => 
+                    `<div class="ev"><span class="ev-time">${e.time}</span> ${escapeHtml(e.text)}</div>`
+                ).join('') : '<div class="ev-muted">No events</div>';
+                
+                // Предупреждения
+                if (d.saboteur && TEAM === 'green') {
+                    if (!document.getElementById('sab-warn')) {
+                        const w = document.createElement('div');
+                        w.id = 'sab-warn';
+                        w.className = 'alert-banner';
+                        w.innerHTML = '⚠ SABOTEUR DETECTED IN SYSTEM. Use: scan --internal / kick --user=&lt;name&gt;';
+                        document.querySelector('.workspace').prepend(w);
+                    }
+                }
+                if (d.blacklisted && TEAM === 'red') {
+                    input.disabled = true;
+                    input.placeholder = '[BLACKLISTED] Wait...';
+                } else {
+                    input.disabled = false;
+                    input.placeholder = "Type command... (try 'help')";
+                }
+                if (d.is_saboteur && TEAM === 'red') {
+                    if (!document.getElementById('insider-hint')) {
+                        const w = document.createElement('div');
+                        w.id = 'insider-hint';
+                        w.className = 'alert-banner insider';
+                        w.innerHTML = '🕵 YOU ARE THE INSIDER. Use: insider --sabotage=cooling';
+                        document.querySelector('.workspace').prepend(w);
+                    }
+                }
+            } catch(e) {}
         }
+
+        // Boot sequence
+        print('<span class="boot">[BOOT] CYBER SIEGE v3.0 initialized...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Connecting to server...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Session established. Welcome, operator.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> for commands.</span>', 'boot-line');
+        print('', '');
         
-        async function defend(action) {
-            const btn = event.target;
-            btn.disabled = true;
-            
-            const res = await fetch('/api/defend', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({action: action})
-            });
-            const data = await res.json();
-            
-            if(data.error) {
-                alert('⚠️ ' + data.error);
-            } else {
-                alert('✅ ' + data.message);
-            }
-            
-            btn.disabled = false;
-            updateStatus();
-        }
+        input.focus();
+        document.body.addEventListener('click', () => input.focus());
         
         updateStatus();
         setInterval(updateStatus, 2000);

@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 import time
+import os
 
 app = Flask(__name__)
 app.secret_key = "super-secret-key-change-me-123"  # секретный ключ для сессий
@@ -246,6 +247,10 @@ def reset_game():
     db.session.commit()
     return jsonify({'success': True})
 
-# Запускаем сервер
-if __name__ == '__main__':
-    app.run(debug=True)
+   if __name__ == '__main__':
+       # Узнаём порт, который выдал Render (или используем 5000 для твоего компьютера)
+       port = int(os.environ.get('PORT', 5000))
+       
+       # host='0.0.0.0' открывает доступ из интернета
+       # debug=False отключает автоперезагрузку, которая ломает сервер в облаке
+       app.run(host='0.0.0.0', port=port, debug=False)

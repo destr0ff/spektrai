@@ -2,82 +2,91 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Атака и Защита: Реальный полигон</title>
+    <title>CYBER_RANGE: Attack & Defense</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>🎯 Полигон ИИ: Атака и Защита</h1>
-            <div class="player-info">
-                Игрок: <strong>{{ player_name }}</strong> | 
-                Команда: <span class="team-badge {{ team }}">{% if team == 'red' %}🔴 Атакующие{% else %}🟢 Защитники{% endif %}</span>
+    <div class="main-container">
+        <header>
+            <h1>🌐 CYBER_RANGE v2.0</h1>
+            <div class="player-badge">
+                OPERATOR: <span class="highlight">{{ player_name }}</span> | 
+                FACTION: <span class="faction {{ team }}">{% if team == 'red' %}🔴 RED TEAM (ATTACK){% else %}🟢 GREEN TEAM (DEFENSE){% endif %}</span>
             </div>
-        </div>
+        </header>
 
-        <div class="status-panel">
-            <div class="status-item"><div class="label">Уровень защиты</div><div class="value" id="level">-</div></div>
-            <div class="status-item">
-                <div class="label">Здоровье сайта</div>
-                <div class="health-bar"><div class="health-fill" id="health-fill"></div></div>
-                <div class="value" id="health">-</div>
-            </div>
-        </div>
-
-        <!-- ПАНЕЛЬ АТАКУЮЩИХ -->
-        {% if team == 'red' %}
-        <div class="team-panel red-panel">
-            <h2>🔴 Инструменты взлома</h2>
-            <p>Введи полезную нагрузку (payload) и нажми "Атаковать". Подсказки ниже!</p>
-            
-            <div class="attack-box">
-                <h3>1. SQL-инъекция (Взлом базы данных)</h3>
-                <p><small>Цель: Найти секретные файлы. Попробуй ввести: <code>' OR '1'='1</code></small></p>
-                <input type="text" id="sql-payload" placeholder="Введи запрос, например: admin">
-                <button class="attack-btn" onclick="attack('sql_injection', document.getElementById('sql-payload').value)">💉 Выполнить SQL-запрос</button>
+        <div class="dashboard">
+            <!-- Метрики сервера -->
+            <div class="metrics-panel">
+                <div class="metric">
+                    <div class="label">THREAT LEVEL</div>
+                    <div class="value" id="level">LVL 1</div>
+                </div>
+                <div class="metric">
+                    <div class="label">SYSTEM HEALTH</div>
+                    <div class="bar-container"><div class="bar health" id="health-bar"></div></div>
+                    <div class="value" id="health-text">100%</div>
+                </div>
+                <div class="metric">
+                    <div class="label">CPU LOAD</div>
+                    <div class="bar-container"><div class="bar load" id="load-bar"></div></div>
+                    <div class="value" id="load-text">0%</div>
+                </div>
             </div>
 
-            <div class="attack-box">
-                <h3>2. XSS (Межсайтовый скриптинг)</h3>
-                <p><small>Цель: Заставить сайт выполнить код. Попробуй: <code>&lt;img src=x onerror=alert('ВЗЛОМ!')&gt;</code></small></p>
-                <input type="text" id="xss-payload" placeholder="Введи HTML/JS код">
-                <button class="attack-btn" onclick="attack('xss', document.getElementById('xss-payload').value)">🎭 Опубликовать сообщение</button>
+            <!-- Панель АТАКУЮЩИХ -->
+            {% if team == 'red' %}
+            <div class="panel attack-panel">
+                <h2>⚔️ EXPLOIT TERMINAL</h2>
+                <div class="tool">
+                    <label>SQL Injection (Target: DB)</label>
+                    <input type="text" id="sql-payload" placeholder="e.g., ' OR '1'='1">
+                    <button onclick="attack('sql_injection', document.getElementById('sql-payload').value)">EXECUTE</button>
+                </div>
+                <div class="tool">
+                    <label>XSS (Target: Frontend)</label>
+                    <input type="text" id="xss-payload" placeholder="e.g., <img src=x onerror=alert(1)>">
+                    <button onclick="attack('xss', document.getElementById('xss-payload').value)">INJECT</button>
+                </div>
+                <div class="tool">
+                    <label>Brute Force (Target: Auth)</label>
+                    <input type="text" id="bf-payload" placeholder="e.g., admin123">
+                    <button onclick="attack('brute_force', document.getElementById('bf-payload').value)">CRACK</button>
+                </div>
+                <div class="tool">
+                    <label>DDoS Flood (Target: Network)</label>
+                    <button class="danger-btn" onclick="attack('ddos', 'FLOOD_PACKETS')">INITIATE FLOOD</button>
+                </div>
             </div>
+            {% endif %}
 
-            <div class="attack-box">
-                <h3>3. Brute Force (Перебор паролей)</h3>
-                <p><small>Цель: Подобрать пароль админа. (Подсказка: он простой, из 8 символов)</small></p>
-                <input type="text" id="bf-payload" placeholder="Введи пароль">
-                <button class="attack-btn" onclick="attack('brute_force', document.getElementById('bf-payload').value)">🔑 Попытаться войти</button>
+            <!-- Панель ЗАЩИТНИКОВ -->
+            {% if team == 'green' %}
+            <div class="panel defense-panel">
+                <h2>🛡️ SOC COMMAND CENTER</h2>
+                <div class="tool">
+                    <label>Web Application Firewall (WAF)</label>
+                    <button id="btn-waf" onclick="defend('waf')">TOGGLE WAF [OFF]</button>
+                </div>
+                <div class="tool">
+                    <label>Rate Limiting (Anti-DDoS)</label>
+                    <button id="btn-rl" onclick="defend('ratelimit')">TOGGLE RATE LIMIT [OFF]</button>
+                </div>
+                <div class="tool">
+                    <label>Emergency System Reboot (Clears Load, +HP)</label>
+                    <button id="btn-reboot" class="danger-btn" onclick="defend('reboot')">INITIATE REBOOT</button>
+                    <small id="reboot-timer" style="color: #ff4757;"></small>
+                </div>
             </div>
+            {% endif %}
 
-            <div class="attack-box">
-                <h3>4. DDoS (Отказ в обслуживании)</h3>
-                <p><small>Цель: Отправить много запросов и перегрузить сервер.</small></p>
-                <button class="attack-btn" onclick="attack('ddos', 'flood')">💥 Начать флуд-атаку</button>
+            <!-- Общая Консоль -->
+            <div class="panel console-panel">
+                <h2>📟 SYSTEM LOGS (LIVE)</h2>
+                <div class="terminal" id="terminal">
+                    <div class="log-line">System initialized. Monitoring network traffic...</div>
+                </div>
             </div>
-        </div>
-        {% endif %}
-
-        <!-- ПАНЕЛЬ ЗАЩИТНИКОВ -->
-        {% if team == 'green' %}
-        <div class="team-panel green-panel">
-            <h2>🟢 Центр управления защитой</h2>
-            <p>Следи за логами. Если здоровье падает, применяй меры!</p>
-            <button class="defend-btn" onclick="defend()">🛡️ Перезагрузить системы защиты (+10% здоровья)</button>
-            
-            <h3 style="margin-top: 20px;">📋 Доска объявлений (проверь на XSS!)</h3>
-            <div class="guestbook" id="guestbook">
-                {% for msg in messages %}
-                    <div class="msg-item">{{ msg | safe }}</div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-
-        <div class="log-panel">
-            <h2>📜 Журнал инцидентов</h2>
-            <div id="log-list" class="log-list"></div>
         </div>
     </div>
 
@@ -85,24 +94,40 @@
         async function updateStatus() {
             const res = await fetch('/api/status');
             const data = await res.json();
-            document.getElementById('level').textContent = 'Уровень ' + data.level;
-            document.getElementById('health').textContent = data.site_health + '%';
-            document.getElementById('health-fill').style.width = data.site_health + '%';
             
-            document.getElementById('log-list').innerHTML = data.recent_logs.map(log => `
-                <div class="log-item ${log.success ? 'success' : 'blocked'}">
-                    <span class="log-time">${log.time}</span>
-                    <strong>${log.attacker}</strong> использовал ${log.type}: 
-                    ${log.success ? '❌ УСПЕХ' : '✅ ЗАБЛОКИРОВОНО'} 
-                    <br><small style="color:#ccc">${log.details}</small>
-                </div>
-            `).join('');
+            document.getElementById('level').textContent = 'LVL ' + data.level;
+            
+            const hp = data.site_health;
+            document.getElementById('health-text').textContent = hp + '%';
+            document.getElementById('health-bar').style.width = hp + '%';
+            document.getElementById('health-bar').style.background = hp < 30 ? '#ff4757' : '#2ed573';
+            
+            const load = data.server_load;
+            document.getElementById('load-text').textContent = load + '%';
+            document.getElementById('load-bar').style.width = load + '%';
+            document.getElementById('load-bar').style.background = load > 70 ? '#ff4757' : '#ffa502';
+
+            // Обновление кнопок защиты (если мы зеленые)
+            if ('{{ team }}' === 'green') {
+                document.getElementById('btn-waf').textContent = `TOGGLE WAF [${data.waf ? 'ON' : 'OFF'}]`;
+                document.getElementById('btn-waf').style.borderColor = data.waf ? '#2ed573' : '#555';
+                
+                document.getElementById('btn-rl').textContent = `TOGGLE RATE LIMIT [${data.ratelimit ? 'ON' : 'OFF'}]`;
+                document.getElementById('btn-rl').style.borderColor = data.ratelimit ? '#2ed573' : '#555';
+            }
+
+            // Отрисовка консоли
+            const term = document.getElementById('terminal');
+            term.innerHTML = data.recent_logs.reverse().map(log => 
+                `<div class="log-line ${log.includes('BLOCKED') || log.includes('DEFENSE') ? 'success' : (log.includes('BREACHED') || log.includes('OVERWHELMED') ? 'error' : 'info')}">${log}</div>`
+            ).join('');
+            term.scrollTop = term.scrollHeight; // Автопрокрутка вниз
         }
         
         async function attack(type, payload) {
             const btn = event.target;
             btn.disabled = true;
-            btn.textContent = 'Отправка...';
+            btn.textContent = 'PROCESSING...';
             
             const res = await fetch('/api/attack', {
                 method: 'POST',
@@ -112,25 +137,39 @@
             const data = await res.json();
             
             if(data.success) {
-                alert('🎯 АТАКА УСПЕШНА!\n' + data.details);
+                alert('🎯 EXPLOIT SUCCESSFUL!\n' + data.details);
             } else {
-                alert('🛡️ АТАКА ОТРАЖЕНА!\n' + data.details);
+                alert('🛡️ EXPLOIT MITIGATED!\n' + data.details);
             }
             
             btn.disabled = false;
-            btn.textContent = btn.textContent.replace('Отправка...', 'Выполнить');
+            btn.textContent = type === 'ddos' ? 'INITIATE FLOOD' : 'EXECUTE';
             updateStatus();
         }
         
-        async function defend() {
-            const res = await fetch('/api/defend', {method: 'POST'});
+        async function defend(action) {
+            const btn = event.target;
+            btn.disabled = true;
+            
+            const res = await fetch('/api/defend', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({action: action})
+            });
             const data = await res.json();
-            alert(data.message);
+            
+            if(data.error) {
+                alert('⚠️ ' + data.error);
+            } else {
+                alert('✅ ' + data.message);
+            }
+            
+            btn.disabled = false;
             updateStatus();
         }
         
         updateStatus();
-        setInterval(updateStatus, 3000);
+        setInterval(updateStatus, 2000);
     </script>
 </body>
 </html>

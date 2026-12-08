@@ -21,14 +21,14 @@ class AttackLog(db.Model):
     attack_type = db.Column(db.String(50))
     payload = db.Column(db.String(200))
     success = db.Column(db.Boolean)
-    details = db.Column(db.String(200))
+    details = db.Column(db.String(500))
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
 
 class GameState(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     current_level = db.Column(db.Integer, default=1)
     site_health = db.Column(db.Integer, default=100)
-    server_load = db.Column(db.Integer, default=0) # Нагрузка 0-100%
+    server_load = db.Column(db.Integer, default=0)
     waf_active = db.Column(db.Boolean, default=False)
     ratelimit_active = db.Column(db.Boolean, default=False)
     reboot_cooldown = db.Column(db.DateTime, nullable=True)
@@ -48,8 +48,26 @@ class BruteForceTracker(db.Model):
     failed_attempts = db.Column(db.Integer, default=0)
     locked_until = db.Column(db.DateTime, nullable=True)
 
+# Автоматическое создание таблиц и миграция
 with app.app_context():
     db.create_all()
+    
+    # Проверяем наличие нужных колонок и добавляем если нет
+    try:
+        GameState.query.first()
+    except:
+        db.session.execute("ALTER TABLE game_state ADD COLUMN server_load INTEGER DEFAULT 0")
+        db.session.execute("ALTER TABLE game_state ADD COLUMN waf_active BOOLEAN DEFAULT 0")
+        db.session.execute("ALTER TABLE game_state ADD COLUMN ratelimit_active BOOLEAN DEFAULT 0")
+        db.session.execute("ALTER TABLE game_state ADD COLUMN reboot_cooldown DATETIME")
+        db.session.commit()
+    
+    try:
+        AttackLog.query.first()
+    except:
+        db.session.execute("ALTER TABLE attack_log ADD COLUMN payload VARCHAR(200)")
+        db.session.commit()
+    
     if not GameState.query.first():
         db.session.add(GameState(current_level=1, site_health=100, server_load=0))
     if not SecretFile.query.first():
@@ -62,15 +80,12 @@ with app.app_context():
 def get_state(): return GameState.query.first()
 
 def format_log_console(attacker, attack_type, payload, success, details):
-    """Форматирует лог как настоящую консоль Linux"""
     time_str = datetime.utcnow().strftime('%H:%M:%S')
     status = "✅ BLOCKED" if not success else "❌ BREACHED"
-    color = "green" if not success else "red"
     return f"[{time_str}] root@server:~# detect_attack --type={attack_type.upper()} --user='{attacker}' --payload='{payload}' [{status}] -> {details}"
 
 def check_sql_injection(user_input, attacker):
     state = get_state()
-    # Если уровень >= 3 или включен WAF защитниками
     if state.current_level >= 3 or state.waf_active:
         query = "SELECT * FROM secret_file WHERE title = :input"
         result = db.session.execute(query, {"input": user_input}).fetchall()
@@ -173,10 +188,10 @@ def attack():
     state = get_state()
     if success and attack_type != 'brute_force':
         state.site_health = max(0, state.site_health - 15)
-    state.server_load = min(100, state.server_load + 10) # Любая атака грузит сервер
+    state.server_load = min(100, state.server_load + 10)
     
     if state.server_load >= 100:
-        state.site_health = 0 # Перегрузка роняет сайт
+        state.site_health = 0
     
     db.session.commit()
     return jsonify({'success': success, 'details': details, 'console_log': console_log, 'site_health': state.site_health, 'server_load': state.server_load})
@@ -204,8 +219,13 @@ def defend():
         state.server_load = 0
         state.reboot_cooldown = now + timedelta(seconds=30)
         msg = "SYSTEM REBOOTED. Load cleared. Health restored."
+    elif action == 'clear_guestbook':
+        Guestbook.query.delete()
+        db.session.add(Guestbook(message="Guestbook cleared by defender"))
+        msg = "Guestbook cleared. XSS payloads removed."
     
-    state.server_load = max(0, state.server_load - 5) # Защита немного снижает нагрузку
+    if action != 'clear_guestbook':
+        state.server_load = max(0, state.server_load - 5)
     db.session.commit()
     
     console_log = f"[{now.strftime('%H:%M:%S')}] admin@server:~# defense_protocol --action={action} [{msg}]"
@@ -219,7 +239,7 @@ def defend():
 def status():
     state = get_state()
     recent = AttackLog.query.order_by(AttackLog.timestamp.desc()).limit(12).all()
-    logs = [a.details for a in recent] # Отправляем уже отформатированные консольные строки
+    logs = [a.details for a in recent]
     
     return jsonify({
         'level': state.current_level,
@@ -242,6 +262,36 @@ def set_level():
     state.server_load = 0
     db.session.commit()
     return jsonify({'success': True, 'level': level})
+
+@app.route('/api/admin/reset_db', methods=['POST'])
+def reset_db():
+    """Полный сброс базы данных"""
+    try:
+        db.session.query(AttackLog).delete()
+        db.session.query(Player).delete()
+        db.session.query(SecretFile).delete()
+        db.session.query(Guestbook).delete()
+        db.session.query(BruteForceTracker).delete()
+        db.session.query(GameState).delete()
+        db.session.commit()
+        
+        db.session.add(GameState(current_level=1, site_health=100, server_load=0))
+        db.session.add(SecretFile(title="Пароль от Wi-Fi", content="SuperSecret123"))
+        db.session.add(SecretFile(title="Домашка по ИИ", content="Сделать сайт с ИИ"))
+        db.session.add(Guestbook(message="System reset. All data cleared."))
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'База данных полностью сброшена'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/admin/clear_guestbook', methods=['POST'])
+def admin_clear_guestbook():
+    """Быстрая очистка гостевой книги от XSS"""
+    Guestbook.query.delete()
+    db.session.add(Guestbook(message="Guestbook cleared by admin"))
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Гостевая книга очищена'})
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

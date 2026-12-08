@@ -270,3 +270,38 @@ header {
     font-weight: bold;
     text-shadow: 0 0 5px #ffaa00;
 }
+
+/* Флаги */
+.flags-panel { border-color: #ff00ff; }
+.flags-panel .panel-title { color: #ff00ff; border-bottom-color: #ff00ff; }
+.flag-item {
+    background: rgba(255,0,255,0.1);
+    border: 1px solid #ff00ff;
+    padding: 8px;
+    margin-bottom: 5px;
+    color: #ff88ff;
+    font-weight: bold;
+    animation: pulse 2s infinite;
+}
+
+/* Impersonation badge */
+.impersonate-badge {
+    background: rgba(255,170,0,0.2);
+    border: 1px solid #ffaa00;
+    padding: 2px 8px;
+    margin-left: 10px;
+    color: #ffaa00;
+    font-size: 0.85em;
+    border-radius: 4px;
+}
+
+/* Honeypot */
+.server-node.honeypot {
+    border-style: dashed;
+    opacity: 0.8;
+}
+.srv-honeypot {
+    color: #ffaa00;
+    font-size: 0.75em;
+    margin-top: 3px;
+}

@@ -2,46 +2,32 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER SIEGE v5.0</title>
+    <title>CYBER SIEGE v6.0</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="main">
         <header>
-            <div class="logo">⟁ CYBER SIEGE v5.0</div>
+            <div class="logo">⟁ CYBER SIEGE v6.0</div>
             <div class="op-info">
                 OPERATOR: <span class="op-name">{{ player_name }}</span> | 
                 FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span> |
                 RANK: <span class="rank" id="rank">Script Kiddie</span>
+                <span id="impersonate-badge" class="impersonate-badge" style="display:none">🎭 IMPERSONATING</span>
             </div>
         </header>
 
         <div class="metrics">
-            <div class="metric">
-                <div class="lbl">THREAT LVL</div>
-                <div class="val" id="m-level">1</div>
-            </div>
-            <div class="metric">
-                <div class="lbl">CPU LOAD</div>
-                <div class="bar"><div class="fill load" id="m-load"></div></div>
-                <div class="val" id="m-load-txt">0%</div>
-            </div>
-            <div class="metric">
-                <div class="lbl">COMPUTE PTS</div>
-                <div class="bar"><div class="fill cp" id="m-cp"></div></div>
-                <div class="val" id="m-cp-txt">100</div>
-            </div>
-            <div class="metric">
-                <div class="lbl">CREDITS</div>
-                <div class="val" id="m-credits">$0</div>
-            </div>
-            <div class="metric">
-                <div class="lbl">XP</div>
-                <div class="val" id="m-xp">0</div>
-            </div>
+            <div class="metric"><div class="lbl">THREAT LVL</div><div class="val" id="m-level">1</div></div>
+            <div class="metric"><div class="lbl">CPU LOAD</div><div class="bar"><div class="fill load" id="m-load"></div></div><div class="val" id="m-load-txt">0%</div></div>
+            <div class="metric"><div class="lbl">COMPUTE PTS</div><div class="bar"><div class="fill cp" id="m-cp"></div></div><div class="val" id="m-cp-txt">100</div></div>
+            <div class="metric"><div class="lbl">CREDITS</div><div class="val" id="m-credits">$0</div></div>
+            <div class="metric"><div class="lbl">XP</div><div class="val" id="m-xp">0</div></div>
         </div>
 
         <div class="server-map" id="server-map"></div>
+        
+        <div class="flags-bar" id="flags-bar"></div>
 
         <div class="workspace">
             <div class="terminal-wrap">
@@ -57,6 +43,10 @@
             </div>
 
             <div class="sidebar">
+                <div class="panel flags-panel">
+                    <div class="panel-title">🚩 ACTIVE FLAGS</div>
+                    <div class="flags-list" id="flags-list"></div>
+                </div>
                 <div class="panel quests-panel">
                     <div class="panel-title">🎯 ACTIVE QUESTS</div>
                     <div class="quests-list" id="quests-list"></div>
@@ -81,24 +71,34 @@
         let histIdx = -1;
 
         const HELP_RED = `
-<span class="h-cmd">scan --target=&lt;web|db|backup|admin|core&gt;</span> <span class="h-cost">[10 CP]</span>
+<span class="h-cmd">scan --target=&lt;server&gt;</span> <span class="h-cost">[10 CP]</span>
 <span class="h-cmd">exploit --server=&lt;name&gt; --type=&lt;sqli|xss&gt; --payload="&lt;code&gt;"</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">deface --server=web --msg="&lt;message&gt;"</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">cat --server=&lt;name&gt; --file=&lt;filename&gt;</span> <span class="h-cost">[Free]</span>
+<span class="h-cmd">decrypt --file=&lt;name&gt; --key=&lt;keyword&gt;</span> <span class="h-cost">[Free]</span>
+<span class="h-cmd">impersonate --user=&lt;green&gt; --password=&lt;pass&gt;</span> <span class="h-cost">[Free]</span>
+<span class="h-cmd">deface --server=web --msg="&lt;text&gt;"</span> <span class="h-cost">[20 CP]</span>
 <span class="h-cmd">exfiltrate --server=db</span> <span class="h-cost">[25 CP]</span>
 <span class="h-cmd">brute --target=sys_backup</span> <span class="h-cost">[20 CP]</span>
 <span class="h-cmd">flood --duration=5</span> <span class="h-cost">[50 CP]</span>
 <span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP]</span>
+<span class="h-cmd">capture_flag --server=&lt;name&gt;</span> <span class="h-cost">[Free]</span>
+<span class="h-cmd">send_msg --to=&lt;user&gt; --msg="&lt;text&gt;" --key=&lt;key&gt;</span> <span class="h-cost">[Free]</span>
+<span class="h-cmd">analyze_anomaly --id=&lt;num&gt;</span> <span class="h-cost">[Free]</span>
 <span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
 <span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
 `;
         const HELP_GREEN = `
 <span class="h-cmd">monitor --log=recent</span> <span class="h-cost">[10 CP]</span>
 <span class="h-cmd">patch --server=&lt;name&gt; --module=&lt;sql|xss|auth|net&gt;</span> <span class="h-cost">[20 CP]</span>
+<span class="h-cmd">harden --server=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
+<span class="h-cmd">forensics --server=&lt;name&gt;</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">create_honeypot --server=&lt;name&gt;</span> <span class="h-cost">[60 CP]</span>
 <span class="h-cmd">isolate --server=&lt;name&gt;</span> <span class="h-cost">[30 CP]</span>
 <span class="h-cmd">restore --server=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
 <span class="h-cmd">reboot --force</span> <span class="h-cost">[50 CP]</span>
 <span class="h-cmd">kick --user=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
-<span class="h-cmd">change_pass --user=sys_backup --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">change_pass --user=&lt;sys_backup|impersonate&gt; --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
+<span class="h-cmd">read_msg --key=&lt;key&gt;</span> <span class="h-cost">[Free]</span>
 <span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
 <span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
 `;
@@ -151,19 +151,11 @@
                     printCmd(cmd, '[NET ERROR] Connection lost', false);
                 }
             } else if (e.key === 'ArrowUp') {
-                if (histIdx < cmdHistory.length - 1) {
-                    histIdx++;
-                    input.value = cmdHistory[histIdx];
-                }
+                if (histIdx < cmdHistory.length - 1) { histIdx++; input.value = cmdHistory[histIdx]; }
                 e.preventDefault();
             } else if (e.key === 'ArrowDown') {
-                if (histIdx > 0) {
-                    histIdx--;
-                    input.value = cmdHistory[histIdx];
-                } else {
-                    histIdx = -1;
-                    input.value = '';
-                }
+                if (histIdx > 0) { histIdx--; input.value = cmdHistory[histIdx]; }
+                else { histIdx = -1; input.value = ''; }
                 e.preventDefault();
             }
         });
@@ -182,30 +174,44 @@
                 
                 document.getElementById('m-level').textContent = d.level;
                 document.getElementById('rank').textContent = d.rank;
-                
                 document.getElementById('m-load').style.width = d.load + '%';
                 document.getElementById('m-load-txt').textContent = d.load + '%';
                 document.getElementById('m-load').style.background = d.load > 70 ? '#ff0033' : d.load > 40 ? '#ffaa00' : '#00aaff';
-                
                 document.getElementById('m-cp').style.width = d.cp + '%';
                 document.getElementById('m-cp-txt').textContent = d.cp;
-                
                 document.getElementById('m-credits').textContent = '$' + d.credits;
                 document.getElementById('m-xp').textContent = d.xp;
+                
+                // Impersonation badge
+                const impBadge = document.getElementById('impersonate-badge');
+                if (d.impersonating) {
+                    impBadge.style.display = 'inline';
+                    impBadge.textContent = '🎭 IMPERSONATING: ' + d.impersonating;
+                } else {
+                    impBadge.style.display = 'none';
+                }
                 
                 const map = document.getElementById('server-map');
                 map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
                     const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
                     const controlClass = info.controlled === 'red' ? 'red-ctrl' : info.controlled === 'green' ? 'green-ctrl' : '';
+                    const honeypotMark = info.honeypot && TEAM === 'green' ? ' honeypot' : '';
                     return `
-                        <div class="server-node ${statusClass} ${controlClass}">
+                        <div class="server-node ${statusClass} ${controlClass}${honeypotMark}">
                             <div class="srv-name">${name.toUpperCase()}</div>
                             <div class="srv-hp">HP: ${info.hp}%</div>
                             <div class="srv-status">${info.status}</div>
                             ${info.controlled ? `<div class="srv-ctrl">${info.controlled}</div>` : ''}
+                            ${info.honeypot && TEAM === 'green' ? '<div class="srv-honeypot">🍯 TRAP</div>' : ''}
                         </div>
                     `;
                 }).join('');
+                
+                // Flags
+                const flagsList = document.getElementById('flags-list');
+                flagsList.innerHTML = d.flags.length ? d.flags.map(f => 
+                    `<div class="flag-item">🚩 ${f.server.toUpperCase()} (expires ${f.expires})</div>`
+                ).join('') : '<div class="ev-muted">No active flags</div>';
                 
                 const quests = document.getElementById('quests-list');
                 quests.innerHTML = d.quests.length ? d.quests.map(q => 
@@ -245,9 +251,10 @@
             } catch(e) {}
         }
 
-        print('<span class="boot">[BOOT] CYBER SIEGE v5.0 initialized...</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Quest system active. Dynamic events enabled.</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Session established. Welcome, operator.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] CYBER SIEGE v6.0 initialized...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Crypto module loaded. Encrypted files detected.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] CTF flag system active. Flags spawn every 3 minutes.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Anomaly detection enabled. Watch the logs carefully.</span>', 'boot-line');
         print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> for commands.</span>', 'boot-line');
         print('', '');
         

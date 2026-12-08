@@ -8,7 +8,7 @@
 <body>
     <div class="main-container">
         <header>
-            <h1>🌐 CYBER_RANGE v2.0</h1>
+            <h1>🌐 CYBER_RANGE v2.1</h1>
             <div class="player-badge">
                 OPERATOR: <span class="highlight">{{ player_name }}</span> | 
                 FACTION: <span class="faction {{ team }}">{% if team == 'red' %}🔴 RED TEAM (ATTACK){% else %}🟢 GREEN TEAM (DEFENSE){% endif %}</span>
@@ -16,7 +16,6 @@
         </header>
 
         <div class="dashboard">
-            <!-- Метрики сервера -->
             <div class="metrics-panel">
                 <div class="metric">
                     <div class="label">THREAT LEVEL</div>
@@ -34,7 +33,6 @@
                 </div>
             </div>
 
-            <!-- Панель АТАКУЮЩИХ -->
             {% if team == 'red' %}
             <div class="panel attack-panel">
                 <h2>⚔️ EXPLOIT TERMINAL</h2>
@@ -60,7 +58,6 @@
             </div>
             {% endif %}
 
-            <!-- Панель ЗАЩИТНИКОВ -->
             {% if team == 'green' %}
             <div class="panel defense-panel">
                 <h2>🛡️ SOC COMMAND CENTER</h2>
@@ -77,10 +74,13 @@
                     <button id="btn-reboot" class="danger-btn" onclick="defend('reboot')">INITIATE REBOOT</button>
                     <small id="reboot-timer" style="color: #ff4757;"></small>
                 </div>
+                <div class="tool">
+                    <label>Clear Guestbook (Remove XSS Payloads)</label>
+                    <button id="btn-clear" onclick="defend('clear_guestbook')">PURGE GUESTBOOK</button>
+                </div>
             </div>
             {% endif %}
 
-            <!-- Общая Консоль -->
             <div class="panel console-panel">
                 <h2>📟 SYSTEM LOGS (LIVE)</h2>
                 <div class="terminal" id="terminal">
@@ -107,7 +107,6 @@
             document.getElementById('load-bar').style.width = load + '%';
             document.getElementById('load-bar').style.background = load > 70 ? '#ff4757' : '#ffa502';
 
-            // Обновление кнопок защиты (если мы зеленые)
             if ('{{ team }}' === 'green') {
                 document.getElementById('btn-waf').textContent = `TOGGLE WAF [${data.waf ? 'ON' : 'OFF'}]`;
                 document.getElementById('btn-waf').style.borderColor = data.waf ? '#2ed573' : '#555';
@@ -116,12 +115,11 @@
                 document.getElementById('btn-rl').style.borderColor = data.ratelimit ? '#2ed573' : '#555';
             }
 
-            // Отрисовка консоли
             const term = document.getElementById('terminal');
             term.innerHTML = data.recent_logs.reverse().map(log => 
                 `<div class="log-line ${log.includes('BLOCKED') || log.includes('DEFENSE') ? 'success' : (log.includes('BREACHED') || log.includes('OVERWHELMED') ? 'error' : 'info')}">${log}</div>`
             ).join('');
-            term.scrollTop = term.scrollHeight; // Автопрокрутка вниз
+            term.scrollTop = term.scrollHeight;
         }
         
         async function attack(type, payload) {

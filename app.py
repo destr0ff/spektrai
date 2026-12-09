@@ -697,7 +697,68 @@ def reset_all():
     state.impersonate_password = ''.join(random.choices(string.ascii_lowercase + string.digits, k=8))
     db.session.commit()
     return jsonify({'success': True})
-
+@app.route('/api/admin/stats')
+def admin_stats():
+    """Детальная статистика для графиков"""
+    state = get_state()
+    
+    # Данные по серверам
+    servers_data = []
+    for s in Server.query.all():
+        mods = ModuleDefense.query.filter_by(server=s.name).all()
+        avg_integrity = sum(m.integrity for m in mods) / len(mods) if mods else 0
+        servers_data.append({
+            'name': s.name,
+            'hp': s.hp,
+            'status': s.status,
+            'controlled': s.controlled_by or 'none',
+            'avg_integrity': int(avg_integrity),
+            'honeypot': s.honeypot
+        })
+    
+    # Статистика атак по типам
+    attack_types = {}
+    for log in AttackLog.query.all():
+        cmd = log.command.split()[0] if log.command else 'unknown'
+        attack_types[cmd] = attack_types.get(cmd, 0) + 1
+    
+    # История здоровья (последние 20 записей)
+    hp_history = []
+    for log in AttackLog.query.order_by(AttackLog.timestamp.desc()).limit(20).all():
+        hp_history.append({
+            'time': log.timestamp.strftime('%H:%M:%S'),
+            'event': 'BREACH' if log.success and log.command.startswith('exploit') else 'BLOCK'
+        })
+    hp_history.reverse()
+    
+    # Игроки по рангам
+    ranks = {}
+    for p in Player.query.all():
+        ranks[p.rank] = ranks.get(p.rank, 0) + 1
+    
+    # Активные квесты и флаги
+    active_quests = Quest.query.filter_by(active=True).count()
+    active_flags = Flag.query.filter_by(active=True).count()
+    
+    # Время игры
+    first_log = AttackLog.query.order_by(AttackLog.timestamp.asc()).first()
+    game_duration = int((datetime.utcnow() - first_log.timestamp).total_seconds() / 60) if first_log else 0
+    
+    return jsonify({
+        'servers': servers_data,
+        'attack_types': attack_types,
+        'hp_history': hp_history,
+        'ranks': ranks,
+        'active_quests': active_quests,
+        'active_flags': active_flags,
+        'game_duration': game_duration,
+        'total_logs': AttackLog.query.count(),
+        'total_players': Player.query.count(),
+        'level': state.level,
+        'load': state.server_load,
+        'saboteur': state.saboteur_active,
+        'brute_progress': state.brute_progress
+    })
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port, debug=False)

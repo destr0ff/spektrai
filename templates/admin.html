@@ -2,80 +2,298 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>GM CONSOLE</title>
+    <title>GM CONSOLE v2.0</title>
     <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
     <div class="admin-wrap">
         <header>
-            <div class="logo" style="color:#ffaa00;text-shadow:0 0 10px #ffaa00">⟁ GM CONSOLE</div>
-            <div class="op-info">Game Master Access</div>
+            <div class="logo" style="color:#ffaa00;text-shadow:0 0 10px #ffaa00">⟁ GM CONSOLE v2.0</div>
+            <div class="op-info">Game Master Dashboard</div>
         </header>
 
+        <!-- Ключевые метрики -->
+        <div class="admin-metrics">
+            <div class="admin-metric">
+                <div class="metric-label">GAME TIME</div>
+                <div class="metric-value" id="game-time">0 min</div>
+            </div>
+            <div class="admin-metric">
+                <div class="metric-label">THREAT LEVEL</div>
+                <div class="metric-value" id="threat-level">LVL 1</div>
+            </div>
+            <div class="admin-metric">
+                <div class="metric-label">CPU LOAD</div>
+                <div class="metric-value" id="cpu-load">0%</div>
+            </div>
+            <div class="admin-metric">
+                <div class="metric-label">PLAYERS</div>
+                <div class="metric-value" id="players-count">0</div>
+            </div>
+            <div class="admin-metric">
+                <div class="metric-label">TOTAL ACTIONS</div>
+                <div class="metric-value" id="total-actions">0</div>
+            </div>
+            <div class="admin-metric">
+                <div class="metric-label">ACTIVE FLAGS</div>
+                <div class="metric-value" id="active-flags">0</div>
+            </div>
+        </div>
+
+        <!-- Счёт команд -->
+        <div class="score-battle">
+            <div class="team-score red">
+                <div class="team-name">🔴 RED TEAM</div>
+                <div class="team-value" id="red-score">0</div>
+            </div>
+            <div class="vs">VS</div>
+            <div class="team-score green">
+                <div class="team-name">🟢 GREEN TEAM</div>
+                <div class="team-value" id="green-score">0</div>
+            </div>
+        </div>
+
+        <!-- Графики -->
+        <div class="charts-grid">
+            <div class="chart-panel">
+                <div class="chart-title">📊 SERVER CONTROL</div>
+                <canvas id="serversChart"></canvas>
+            </div>
+            <div class="chart-panel">
+                <div class="chart-title">⚔️ ATTACK TYPES</div>
+                <canvas id="attacksChart"></canvas>
+            </div>
+            <div class="chart-panel wide">
+                <div class="chart-title">📈 ACTIVITY TIMELINE</div>
+                <canvas id="timelineChart"></canvas>
+            </div>
+            <div class="chart-panel">
+                <div class="chart-title">🏆 PLAYER RANKS</div>
+                <canvas id="ranksChart"></canvas>
+            </div>
+            <div class="chart-panel">
+                <div class="chart-title">🛡️ MODULE INTEGRITY</div>
+                <canvas id="integrityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Управление -->
         <div class="admin-panel">
             <h2>⚡ THREAT LEVEL</h2>
-            <div id="current-level" style="font-size:2em;color:#ffaa00;margin:10px 0">LVL 1</div>
-            <button class="admin-btn" onclick="setLevel(1)">LVL 1 - No Defense</button>
-            <button class="admin-btn" onclick="setLevel(2)">LVL 2 - Basic</button>
-            <button class="admin-btn" onclick="setLevel(3)">LVL 3 - WAF Active</button>
-            <button class="admin-btn" onclick="setLevel(4)">LVL 4 - Maximum</button>
+            <button class="admin-btn" onclick="setLevel(1)">LVL 1</button>
+            <button class="admin-btn" onclick="setLevel(2)">LVL 2</button>
+            <button class="admin-btn" onclick="setLevel(3)">LVL 3</button>
+            <button class="admin-btn" onclick="setLevel(4)">LVL 4</button>
         </div>
 
-        <div class="admin-panel" style="margin-top:15px">
-            <h2>📢 GLOBAL EVENT BROADCAST</h2>
-            <p style="color:#888;font-size:0.9em">Отправь сообщение всем игрокам (появится в сайдбаре)</p>
-            <input type="text" id="event-text" class="admin-input" placeholder="Например: 'ВНИМАНИЕ: Обнаружен новый порт 8080!'">
-            <button class="admin-btn" onclick="sendEvent()">BROADCAST</button>
-            <button class="admin-btn" onclick="sendPreset('⚠ Vulnerability detected in module SQL!')">Preset: SQL Vuln</button>
-            <button class="admin-btn" onclick="sendPreset('🔍 Hidden account sys_backup created')">Preset: Backdoor</button>
-            <button class="admin-btn" onclick="sendPreset('🚨 DDoS attack in progress!')">Preset: DDoS Alert</button>
+        <div class="admin-panel">
+            <h2>📢 BROADCAST</h2>
+            <input type="text" id="event-text" class="admin-input" placeholder="Message to all players...">
+            <button class="admin-btn" onclick="sendEvent()">SEND</button>
+            <button class="admin-btn" onclick="sendPreset('⚠ New vulnerability detected!')">Preset: Vuln</button>
+            <button class="admin-btn" onclick="sendPreset('🚨 DDoS attack in progress!')">Preset: DDoS</button>
             <button class="admin-btn" onclick="sendPreset('💀 CRITICAL: Server overheating')">Preset: Critical</button>
+            <button class="admin-btn" onclick="sendPreset('🔍 Insider threat detected!')">Preset: Insider</button>
         </div>
 
-        <div class="admin-panel" style="margin-top:15px">
-            <h2>🔧 SYSTEM CONTROL</h2>
-            <button class="admin-btn" onclick="resetModules()">Reset All Modules to 0%</button>
-            <button class="admin-btn" onclick="if(confirm('Reset ALL game data?'))location.href='/api/admin/reset'">Hard Reset</button>
-        </div>
-
-        <div class="admin-panel" style="margin-top:15px">
-            <h2>📊 LIVE STATS</h2>
-            <div id="stats" style="font-size:0.95em;line-height:1.8"></div>
+        <div class="admin-panel">
+            <h2>🔧 SYSTEM</h2>
+            <button class="admin-btn" onclick="if(confirm('Reset ALL game data?'))resetGame()">💥 HARD RESET</button>
         </div>
     </div>
 
     <script>
+        let charts = {};
+
+        function initCharts() {
+            const chartDefaults = {
+                color: '#00ff88',
+                borderColor: '#00ff88',
+                backgroundColor: 'rgba(0, 255, 136, 0.1)'
+            };
+
+            // Серверы (Doughnut)
+            charts.servers = new Chart(document.getElementById('serversChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Online', 'Compromised', 'Offline'],
+                    datasets: [{
+                        data: [5, 0, 0],
+                        backgroundColor: ['#00ff88', '#ff0033', '#666'],
+                        borderColor: '#000',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#00ff88' } } }
+                }
+            });
+
+            // Атаки (Bar)
+            charts.attacks = new Chart(document.getElementById('attacksChart'), {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Count',
+                        data: [],
+                        backgroundColor: '#ff0033',
+                        borderColor: '#ff0033',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#00ff88' } } },
+                    scales: {
+                        y: { ticks: { color: '#00ff88' }, grid: { color: '#003322' } },
+                        x: { ticks: { color: '#00ff88' }, grid: { color: '#003322' } }
+                    }
+                }
+            });
+
+            // Timeline (Line)
+            charts.timeline = new Chart(document.getElementById('timelineChart'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Breaches',
+                        data: [],
+                        borderColor: '#ff0033',
+                        backgroundColor: 'rgba(255, 0, 51, 0.2)',
+                        tension: 0.3
+                    }, {
+                        label: 'Blocks',
+                        data: [],
+                        borderColor: '#00ff88',
+                        backgroundColor: 'rgba(0, 255, 136, 0.2)',
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#00ff88' } } },
+                    scales: {
+                        y: { ticks: { color: '#00ff88' }, grid: { color: '#003322' } },
+                        x: { ticks: { color: '#00ff88' }, grid: { color: '#003322' } }
+                    }
+                }
+            });
+
+            // Ранги (Polar Area)
+            charts.ranks = new Chart(document.getElementById('ranksChart'), {
+                type: 'polarArea',
+                data: {
+                    labels: ['Script Kiddie', 'Junior', 'Hacker', 'Elite'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#666', '#ffaa00', '#ff0033', '#ff00ff']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#00ff88' } } },
+                    scales: { r: { ticks: { color: '#00ff88', backdropColor: 'transparent' }, grid: { color: '#003322' } } }
+                }
+            });
+
+            // Целостность модулей (Radar)
+            charts.integrity = new Chart(document.getElementById('integrityChart'), {
+                type: 'radar',
+                data: {
+                    labels: ['web', 'db', 'backup', 'admin', 'core'],
+                    datasets: [{
+                        label: 'Avg Integrity %',
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: 'rgba(0, 170, 255, 0.2)',
+                        borderColor: '#00aaff',
+                        pointBackgroundColor: '#00aaff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#00ff88' } } },
+                    scales: { r: { ticks: { color: '#00ff88', backdropColor: 'transparent' }, grid: { color: '#003322' }, pointLabels: { color: '#00ff88' } } }
+                }
+            });
+        }
+
+        async function updateDashboard() {
+            try {
+                const [statsRes, statusRes] = await Promise.all([
+                    fetch('/api/admin/stats'),
+                    fetch('/api/status')
+                ]);
+                const stats = await statsRes.json();
+                const status = await statusRes.json();
+
+                // Метрики
+                document.getElementById('game-time').textContent = stats.game_duration + ' min';
+                document.getElementById('threat-level').textContent = 'LVL ' + stats.level;
+                document.getElementById('cpu-load').textContent = stats.load + '%';
+                document.getElementById('players-count').textContent = stats.total_players;
+                document.getElementById('total-actions').textContent = stats.total_logs;
+                document.getElementById('active-flags').textContent = stats.active_flags;
+                document.getElementById('red-score').textContent = status.red_score;
+                document.getElementById('green-score').textContent = status.green_score;
+
+                // Серверы
+                const online = stats.servers.filter(s => s.status === 'online').length;
+                const compromised = stats.servers.filter(s => s.status === 'compromised').length;
+                const offline = stats.servers.filter(s => s.status === 'offline').length;
+                charts.servers.data.datasets[0].data = [online, compromised, offline];
+                charts.servers.update();
+
+                // Атаки
+                const atkLabels = Object.keys(stats.attack_types);
+                const atkData = Object.values(stats.attack_types);
+                charts.attacks.data.labels = atkLabels;
+                charts.attacks.data.datasets[0].data = atkData;
+                charts.attacks.update();
+
+                // Timeline
+                const breaches = stats.hp_history.filter(h => h.event === 'BREACH').length;
+                const blocks = stats.hp_history.filter(h => h.event === 'BLOCK').length;
+                charts.timeline.data.labels = stats.hp_history.map(h => h.time);
+                charts.timeline.data.datasets[0].data = stats.hp_history.map(h => h.event === 'BREACH' ? 1 : 0);
+                charts.timeline.data.datasets[1].data = stats.hp_history.map(h => h.event === 'BLOCK' ? 1 : 0);
+                charts.timeline.update();
+
+                // Ранги
+                const rankOrder = ['Script Kiddie', 'Junior Hacker', 'Hacker', 'Elite', 'Legend'];
+                charts.ranks.data.datasets[0].data = rankOrder.map(r => stats.ranks[r] || 0);
+                charts.ranks.update();
+
+                // Целостность
+                charts.integrity.data.datasets[0].data = stats.servers.map(s => s.avg_integrity);
+                charts.integrity.update();
+            } catch(e) { console.error(e); }
+        }
+
         async function setLevel(l) {
             await fetch('/api/admin/set_level', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({level:l})});
-            update();
+            updateDashboard();
         }
         async function sendEvent() {
             const t = document.getElementById('event-text').value;
             if (!t) return;
             await fetch('/api/admin/event', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})});
             document.getElementById('event-text').value = '';
-            update();
         }
         async function sendPreset(t) {
             await fetch('/api/admin/event', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})});
-            update();
         }
-        async function resetModules() {
-            await fetch('/api/admin/reset_modules', {method:'POST'});
-            update();
+        async function resetGame() {
+            await fetch('/api/admin/reset', {method:'POST'});
+            updateDashboard();
         }
-        async function update() {
-            const r = await fetch('/api/status');
-            const d = await r.json();
-            document.getElementById('current-level').textContent = 'LVL ' + d.level;
-            document.getElementById('stats').innerHTML = `
-                <div>HP: <b style="color:#00ff88">${d.hp}%</b> | LOAD: <b style="color:#00aaff">${d.load}%</b></div>
-                <div>BRUTE: <b style="color:#ffaa00">${d.brute}%</b> | SABOTEUR: <b style="color:${d.saboteur?'#ff0033':'#00ff88'}">${d.saboteur?'ACTIVE':'NO'}</b></div>
-                <div>Modules: SQL ${d.modules.sql}% | XSS ${d.modules.xss}% | AUTH ${d.modules.auth}% | NET ${d.modules.net}%</div>
-            `;
-        }
-        update();
-        setInterval(update, 2000);
+
+        initCharts();
+        updateDashboard();
+        setInterval(updateDashboard, 3000);
     </script>
 </body>
 </html>

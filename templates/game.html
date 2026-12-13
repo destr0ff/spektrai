@@ -23,16 +23,30 @@
             🚨 ВНИМАНИЕ! СЕРВЕР ВЗЛОМАН ИЛИ КРИТИЧЕСКИ ПОВРЕЖДЕН! ДЕЙСТВУЙ! 🚨
         </div>
 
+                <!-- ШКАЛА БИТВЫ КОМАНД -->
+        <div class="tug-of-war-container">
+            <div class="team-label red-label">🔴 RED: <span id="red-score-display">0</span></div>
+            <div class="tug-bar-bg">
+                <div class="tug-bar-fill" id="tug-bar" style="width: 50%;"></div>
+                <div class="tug-marker">⚔️</div>
+            </div>
+            <div class="team-label green-label"><span id="green-score-display">0</span> :GREEN 🟢</div>
+        </div>
+
         <div class="metrics">
             <div class="metric"><div class="lbl">THREAT LVL</div><div class="val" id="m-level">1</div></div>
             <div class="metric"><div class="lbl">CPU LOAD</div><div class="bar"><div class="fill load" id="m-load"></div></div><div class="val" id="m-load-txt">0%</div></div>
-            <div class="metric"><div class="lbl">SCORE</div><div class="val" id="m-score">0</div></div>
+            <div class="metric"><div class="lbl">ТВОЙ СЧЁТ</div><div class="val" id="m-score" style="color: #ffaa00;">0</div></div>
         </div>
 
         <!-- ПАНЕЛЬ ПОДСКАЗОК -->
-        <div id="hint-box" class="hint-box hidden">
-            <span class="hint-icon">💡</span>
-            <span id="hint-text">Подсказка появится здесь после успешного действия.</span>
+                <!-- ИИ-ПОМОЩНИК -->
+        <div id="ai-helper" class="ai-helper hidden">
+            <div class="ai-avatar">🤖</div>
+            <div class="ai-text">
+                <strong>ИИ-Помощник:</strong> <span id="ai-helper-text">Текст подсказки</span>
+            </div>
+            <button class="ai-close" onclick="document.getElementById('ai-helper').classList.add('hidden')">×</button
         </div>
 
         <div class="server-map" id="server-map"></div>
@@ -101,24 +115,43 @@
             { label: '👢 Reboot System', cmd: 'reboot --force' }
         ];
 
-                function renderQuickButtons() {
+                        function renderQuickButtons() {
             const container = document.getElementById('quick-buttons');
             const actions = TEAM === 'red' ? QUICK_ACTIONS_RED : QUICK_ACTIONS_GREEN;
             
-            // Создаем кнопки через data-cmd, чтобы избежать проблем с кавычками
             container.innerHTML = actions.map(a => {
-                // Экранируем только двойные кавычки для HTML атрибута
                 const safeCmd = a.cmd.replace(/"/g, '&quot;');
-                return `<button class="quick-btn" data-cmd="${safeCmd}">${a.label}</button>`;
+                return `<button class="quick-btn" data-cmd="${safeCmd}" data-label="${a.label}">${a.label}</button>`;
             }).join('');
 
-            // Добавляем обработчики событий отдельно (безопасный способ)
             document.querySelectorAll('.quick-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', async () => {
                     const cmd = btn.getAttribute('data-cmd');
-                    input.value = cmd;
-                    input.focus();
-                    input.setSelectionRange(cmd.length, cmd.length);
+                    const label = btn.getAttribute('data-label');
+                    
+                    // Визуально показываем в терминале, что нажата кнопка
+                    print(`<span class="prompt-out">${TEAM === 'red' ? '>' : '$'}</span> [MACRO: ${label}]`, 'cmd-line');
+                    print(`<span style="color:#666; font-size:0.9em;">Executing: ${cmd}</span>`, 'out-info');
+                    
+                    // Отправляем команду на сервер
+                    try {
+                        const res = await fetch('/api/command', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({command: cmd})
+                        });
+                        const data = await res.json();
+                        
+                        // Показываем результат с небольшой задержкой для эффекта
+                        setTimeout(() => {
+                            printCmd("[RESULT]", data.output, data.success);
+                            if (data.hints && data.hints.length > 0) {
+                                showAIHelper(data.hints[0]);
+                            }
+                        }, 300);
+                    } catch (e) {
+                        printCmd("[RESULT]", '[NET ERROR]', false);
+                    }
                 });
             });
         }
@@ -149,6 +182,35 @@
             return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         }
 
+                function showAIHelper(text) {
+            const box = document.getElementById('ai-helper');
+            document.getElementById('ai-helper-text').textContent = text;
+            box.classList.remove('hidden');
+            playSound('success'); // Приятный звук подсказки
+        }
+
+        let currentRank = '';
+        function checkLevelUp(newRank) {
+            if (currentRank && newRank !== currentRank) {
+                currentRank = newRank;
+                playSound('breach'); // Торжественный звук
+                const modal = document.createElement('div');
+                modal.className = 'levelup-modal';
+                modal.innerHTML = `
+                    <div class="levelup-content">
+                        <div class="levelup-icon">🏆</div>
+                        <h2>НОВЫЙ РАНГ!</h2>
+                        <h1 class="rank-name">${newRank}</h1>
+                        <p>Твои навыки хакера растут!</p>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+                setTimeout(() => modal.remove(), 3500);
+            } else if (!currentRank) {
+                currentRank = newRank;
+            }
+        }
+        
         input.addEventListener('keydown', async (e) => {
             if (e.key === 'Enter') {
                 const cmd = input.value.trim();
@@ -212,6 +274,20 @@
                 
                 document.getElementById('m-level').textContent = d.level;
                 document.getElementById('rank').textContent = d.rank;
+                                // Проверка повышения уровня
+                checkLevelUp(d.rank);
+                
+                document.getElementById('m-score').textContent = d.score;
+                
+                // Обновление шкалы перетягивания каната
+                const totalScore = d.red_score + d.green_score;
+                let redPercent = 50;
+                if (totalScore > 0) {
+                    redPercent = (d.red_score / totalScore) * 100;
+                }
+                document.getElementById('tug-bar').style.width = redPercent + '%';
+                document.getElementById('red-score-display').textContent = d.red_score;
+                document.getElementById('green-score-display').textContent = d.green_score;
                 document.getElementById('m-score').textContent = d.score;
                 
                 document.getElementById('m-load').style.width = d.load + '%';

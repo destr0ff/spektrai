@@ -756,7 +756,14 @@ def command():
     if not cmd: return jsonify({'output': '[ERROR] Invalid command', 'success': False, 'score': player.score, 'hints': []})
     
     output, success, hints = "", False, []
-    cmd_map_red = {'scan': cmd_red_scan, 'exploit': cmd_red_exploit, 'cat': cmd_red_cat, 'decrypt': cmd_red_decrypt, 'impersonate': cmd_red_impersonate, 'deface': cmd_red_deface, 'exfiltrate': cmd_red_exfiltrate, 'brute': cmd_red_brute, 'flood': cmd_red_flood, 'insider': cmd_red_insider, 'capture_flag': cmd_red_capture_flag, 'solve_quest': cmd_red_solve_quest, 'stats': cmd_red_stats}
+        cmd_map_red = {
+        'scan': cmd_red_scan, 'exploit': cmd_red_exploit, 'cat': cmd_red_cat, 
+        'decrypt': cmd_red_decrypt, 'impersonate': cmd_red_impersonate, 
+        'deface': cmd_red_deface, 'exfiltrate': cmd_red_exfiltrate, 
+        'brute': cmd_red_brute, 'flood': cmd_red_flood, 'insider': cmd_red_insider, 
+        'capture_flag': cmd_red_capture_flag, 'solve_quest': cmd_red_solve_quest, 
+        'stats': cmd_red_stats
+    }
     cmd_map_green = {'monitor': cmd_green_monitor, 'patch': cmd_green_patch, 'harden': cmd_green_harden, 'forensics': cmd_green_forensics, 'create_honeypot': cmd_green_create_honeypot, 'isolate': cmd_green_isolate, 'restore': cmd_green_restore, 'reboot': cmd_green_reboot, 'kick': cmd_green_kick, 'change_pass': cmd_green_changepass, 'solve_quest': cmd_green_solve_quest, 'stats': cmd_green_stats}
     
     if eff_team == 'red' and cmd in cmd_map_red: success, output, hints = cmd_map_red[cmd](player, flags)

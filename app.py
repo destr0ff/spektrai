@@ -14,7 +14,6 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
-# === УТИЛИТЫ ===
 def xor_encrypt(text, key):
     result = [chr(ord(c) ^ ord(key[i % len(key)])) for i, c in enumerate(text)]
     return base64.b64encode(''.join(result).encode('latin-1')).decode()
@@ -26,7 +25,6 @@ def xor_decrypt(encoded, key):
     except:
         return None
 
-# === МОДЕЛИ ===
 class Player(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(50), nullable=False)
@@ -140,26 +138,21 @@ class Anomaly(db.Model):
     active = db.Column(db.Boolean, default=True)
     spawned_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-# === ИНИЦИАЛИЗАЦИЯ ===
 with app.app_context():
     db.create_all()
     if not GameState.query.first():
         imp_pw = ''.join(random.choices(string.ascii_lowercase + string.digits, k=8))
         db.session.add(GameState(level=1, server_load=0, impersonate_password=imp_pw, isolated_count=0))
-    
     for s in ['web', 'db', 'backup', 'admin', 'core']:
         if not Server.query.filter_by(name=s).first():
             db.session.add(Server(name=s, hp=100, status='online'))
-    
     for f, t in [('web', 'db'), ('web', 'admin'), ('db', 'backup'), ('admin', 'core'), ('backup', 'core')]:
         if not ServerConnection.query.filter_by(from_server=f, to_server=t).first():
             db.session.add(ServerConnection(from_server=f, to_server=t, active=True))
-    
     for s in ['web', 'db', 'backup', 'admin', 'core']:
         for mod in ['sql', 'xss', 'auth', 'net']:
             if not ModuleDefense.query.filter_by(server=s, module=mod).first():
                 db.session.add(ModuleDefense(server=s, module=mod))
-    
     if not EncryptedFile.query.first():
         imp_pw_state = GameState.query.first().impersonate_password
         db.session.add(EncryptedFile(filename='admin_credentials.enc', server='admin', 
@@ -168,7 +161,6 @@ with app.app_context():
             hint="XOR cipher. Key: CIPHER"))
     db.session.commit()
 
-# === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
 def get_state(): return GameState.query.first()
 def get_player(): return Player.query.filter_by(name=session.get('player_name')).first()
 def get_server(name): return Server.query.filter_by(name=name).first()
@@ -285,24 +277,15 @@ def spawn_dynamic_event():
 
 def get_hint(player, action, server=None):
     hints = []
-    if action == 'compromised_web':
-        hints.append("💡 Теперь атакуй db: exploit --server=db --type=sqli --payload=\"' OR '1'='1\"")
-    elif action == 'compromised_db':
-        hints.append("💡 Укради данные: exfiltrate --server=db")
-    elif action == 'compromised_admin':
-        hints.append("💡 Посмотри файл: cat --server=admin --file=admin_credentials.enc")
-    elif action == 'decrypted_file':
-        hints.append("💡 Используй пароль для impersonate!")
-    elif action == 'became_saboteur':
-        hints.append("💡 Активируй саботаж: insider --sabotage=cooling")
-    elif action == 'server_restored':
-        hints.append("💡 Укрепи защиту: patch --server=" + str(server) + " --module=sql")
-    elif action == 'server_isolated':
-        hints.append("⚠️ Сервер отключён! Восстанови: restore --server=" + str(server))
+    if action == 'compromised_web': hints.append("💡 Теперь атакуй db: exploit --server=db --type=sqli --payload=\"' OR '1'='1\"")
+    elif action == 'compromised_db': hints.append("💡 Укради данные: exfiltrate --server=db")
+    elif action == 'compromised_admin': hints.append("💡 Посмотри файл: cat --server=admin --file=admin_credentials.enc")
+    elif action == 'decrypted_file': hints.append("💡 Используй пароль для impersonate!")
+    elif action == 'became_saboteur': hints.append("💡 Активируй саботаж: insider --sabotage=cooling")
+    elif action == 'server_restored': hints.append("💡 Укрепи защиту: patch --server=" + str(server) + " --module=sql")
+    elif action == 'server_isolated': hints.append("⚠️ Сервер отключён! Восстанови: restore --server=" + str(server))
     return hints
-
-# === КОМАНДЫ RED TEAM ===
-def cmd_red_scan(player, flags):
+    def cmd_red_scan(player, flags):
     ok, wait = check_cooldown(player, 'scan')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
     target = flags.get('target', 'all')
@@ -318,11 +301,8 @@ def cmd_red_scan(player, flags):
 def cmd_red_exploit(player, flags):
     ok, wait = check_cooldown(player, 'exploit')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
-    
     srv_name, atype, payload = flags.get('server', ''), flags.get('type', ''), flags.get('payload', '')
-    if not srv_name or not atype: 
-        return False, "[ERROR] Usage: exploit --server=<name> --type=<sqli|xss> --payload=\"<code>\"", []
-    
+    if not srv_name or not atype: return False, "[ERROR] Usage: exploit --server=<name> --type=<sqli|xss> --payload=\"<code>\"", []
     srv = get_server(srv_name)
     if not srv: return False, f"[ERROR] Unknown: {srv_name}", []
     if srv.status == 'offline': return False, f"[FAILED] {srv_name} offline", []
@@ -331,22 +311,18 @@ def cmd_red_exploit(player, flags):
         db.session.commit()
         return False, "[HONEYPOT TRIGGERED] BLACKLISTED 60s", []
     
-    # === ИСПРАВЛЕННАЯ ЛОГИКА ПОСЛЕДОВАТЕЛЬНОСТИ ===
     if srv_name == 'db':
         web_srv = get_server('web')
         if web_srv.status != 'compromised' or web_srv.controlled_by != 'red':
             return False, "[BLOCKED] Нет маршрута! Сначала взломай web сервер.", []
-            
     elif srv_name == 'admin':
         web_srv = get_server('web')
         if web_srv.status != 'compromised' or web_srv.controlled_by != 'red':
             return False, "[BLOCKED] Нет маршрута! Сначала взломай web сервер.", []
-            
     elif srv_name == 'backup':
         db_srv = get_server('db')
         if db_srv.status != 'compromised' or db_srv.controlled_by != 'red':
             return False, "[BLOCKED] Нет маршрута! Сначала взломай db сервер.", []
-            
     elif srv_name == 'core':
         admin_srv = get_server('admin')
         backup_srv = get_server('backup')
@@ -354,7 +330,6 @@ def cmd_red_exploit(player, flags):
         backup_ok = (backup_srv.status == 'compromised' and backup_srv.controlled_by == 'red')
         if not (admin_ok or backup_ok):
             return False, "[BLOCKED] Нет маршрута! Сначала взломай admin ИЛИ backup сервер.", []
-    # ==============================================
     
     mod = ModuleDefense.query.filter_by(server=srv_name, module='sql' if atype == 'sqli' else 'xss').first()
     weak_payloads = ['admin', '1234', 'password', 'test', 'hello', 'qwerty']
@@ -386,7 +361,6 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на SQL-инъекцию. Попробуй: \"' OR '1'='1\"", []
-            
     elif atype == 'xss':
         is_xss = ('<' in payload and '>' in payload) or ('script' in payload_lower) or ('onerror' in payload_lower)
         if is_xss:
@@ -402,7 +376,6 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на XSS. Попробуй: \"<img src=x onerror=alert(1)>\"", []
-            
     return False, "[INVALID] Payload doesn't match pattern", []
 
 def cmd_red_cat(player, flags):
@@ -547,7 +520,6 @@ def cmd_red_stats(player, flags):
     imp_info = f"\n  └─ IMPERSONATING: {player.impersonating}" if player.impersonating else ""
     return True, f"[STATS] {player.name}\n  ├─ Rank: {player.rank}\n  ├─ Score: {player.score}\n  ├─ Saboteur: {player.is_saboteur}{imp_info}", []
 
-# === КОМАНДЫ GREEN TEAM ===
 def cmd_green_monitor(player, flags):
     ok, wait = check_cooldown(player, 'monitor')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
@@ -712,7 +684,6 @@ def cmd_green_solve_quest(player, flags):
 def cmd_green_stats(player, flags):
     return True, f"[STATS] {player.name}\n  ├─ Rank: {player.rank}\n  ├─ Score: {player.score}", []
 
-# === РОУТЫ ===
 @app.route('/')
 def index():
     deface = Defacement.query.filter_by(server='web').order_by(Defacement.timestamp.desc()).first()
@@ -745,25 +716,16 @@ def command():
     eff_team = 'green' if (player.impersonating and player.impersonate_until and player.impersonate_until > datetime.utcnow()) else player.team
     if player.blacklisted_until and player.blacklisted_until > datetime.utcnow():
         return jsonify({'output': f"[BLACKLISTED] IP blocked for {int((player.blacklisted_until - datetime.utcnow()).total_seconds())}s", 'success': False, 'score': player.score, 'hints': []})
-    
     spawn_dynamic_event()
     spawn_flag()
     sabotage_tick()
-    
     cmd_str = request.json.get('command', '').strip()
     if not cmd_str: return jsonify({'output': '[ERROR] Empty command', 'success': False, 'score': player.score, 'hints': []})
     cmd, flags = parse_command(cmd_str)
     if not cmd: return jsonify({'output': '[ERROR] Invalid command', 'success': False, 'score': player.score, 'hints': []})
     
     output, success, hints = "", False, []
-        cmd_map_red = {
-        'scan': cmd_red_scan, 'exploit': cmd_red_exploit, 'cat': cmd_red_cat, 
-        'decrypt': cmd_red_decrypt, 'impersonate': cmd_red_impersonate, 
-        'deface': cmd_red_deface, 'exfiltrate': cmd_red_exfiltrate, 
-        'brute': cmd_red_brute, 'flood': cmd_red_flood, 'insider': cmd_red_insider, 
-        'capture_flag': cmd_red_capture_flag, 'solve_quest': cmd_red_solve_quest, 
-        'stats': cmd_red_stats
-    }
+    cmd_map_red = {'scan': cmd_red_scan, 'exploit': cmd_red_exploit, 'cat': cmd_red_cat, 'decrypt': cmd_red_decrypt, 'impersonate': cmd_red_impersonate, 'deface': cmd_red_deface, 'exfiltrate': cmd_red_exfiltrate, 'brute': cmd_red_brute, 'flood': cmd_red_flood, 'insider': cmd_red_insider, 'capture_flag': cmd_red_capture_flag, 'solve_quest': cmd_red_solve_quest, 'stats': cmd_red_stats}
     cmd_map_green = {'monitor': cmd_green_monitor, 'patch': cmd_green_patch, 'harden': cmd_green_harden, 'forensics': cmd_green_forensics, 'create_honeypot': cmd_green_create_honeypot, 'isolate': cmd_green_isolate, 'restore': cmd_green_restore, 'reboot': cmd_green_reboot, 'kick': cmd_green_kick, 'change_pass': cmd_green_changepass, 'solve_quest': cmd_green_solve_quest, 'stats': cmd_green_stats}
     
     if eff_team == 'red' and cmd in cmd_map_red: success, output, hints = cmd_map_red[cmd](player, flags)
@@ -787,17 +749,14 @@ def status():
     quests_list = [{'question': q.question, 'answer': q.answer, 'options': q.options.split(',') if q.options else [], 'reward_score': q.reward_score} for q in quests]
     flags = Flag.query.filter_by(active=True).all()
     flags_list = [{'server': f.server, 'expires': f.expires_at.strftime('%H:%M:%S') if f.expires_at else ''} for f in flags]
-    
     red_score = sum(p.score for p in Player.query.filter_by(team='red').all())
     green_score = sum(p.score for p in Player.query.filter_by(team='green').all())
-    
     alerts = []
     for s in Server.query.all():
         if s.status == 'compromised' and s.controlled_by == 'red':
             alerts.append({'type': 'server_compromised', 'server': s.name, 'priority': 'critical'})
         elif s.hp < 30 and s.status == 'online':
             alerts.append({'type': 'server_low_hp', 'server': s.name, 'priority': 'high'})
-    
     return jsonify({
         'level': state.level, 'load': state.server_load, 'brute': state.brute_progress, 'saboteur': state.saboteur_active,
         'servers': servers, 'logs': logs, 'events': events_list, 'quests': quests_list, 'flags': flags_list,

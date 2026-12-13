@@ -285,6 +285,7 @@ def get_hint(player, action, server=None):
     elif action == 'server_restored': hints.append("💡 Укрепи защиту: patch --server=" + str(server) + " --module=sql")
     elif action == 'server_isolated': hints.append("⚠️ Сервер отключён! Восстанови: restore --server=" + str(server))
     return hints
+    
     def cmd_red_scan(player, flags):
     ok, wait = check_cooldown(player, 'scan')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []

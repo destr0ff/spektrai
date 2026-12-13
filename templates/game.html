@@ -2,28 +2,25 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER SIEGE v8.0</title>
+    <title>CYBER SIEGE v9.0</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <div class="main" id="main-container">
-        <div class="toast-container" id="toast-container"></div>
         <header id="game-header">
-            <div class="logo">⟁ CYBER SIEGE v8.0</div>
+            <div class="logo">⟁ CYBER SIEGE v9.0</div>
             <div class="op-info">
-                OPERATOR: <span class="op-name">{{ player_name }}</span> | 
+                OPERATOR: <span class="op-name">{{ player_name }}</span> |
                 FACTION: <span class="faction {{ team }}">{{ '🔴 RED TEAM' if team == 'red' else '🟢 GREEN TEAM' }}</span> |
                 RANK: <span class="rank" id="rank">Script Kiddie</span>
                 <span id="impersonate-badge" class="impersonate-badge" style="display:none">🎭 IMPERSONATING</span>
             </div>
         </header>
 
-        <!-- ПАНЕЛЬ ТРЕВОГИ -->
-        <div id="alert-banner" class="alert-banner hidden">
-            🚨 ВНИМАНИЕ! СЕРВЕР ВЗЛОМАН ИЛИ КРИТИЧЕСКИ ПОВРЕЖДЕН! ДЕЙСТВУЙ! 🚨
-        </div>
+        <!-- Toast-уведомления -->
+        <div class="toast-container" id="toast-container"></div>
 
-                <!-- ШКАЛА БИТВЫ КОМАНД -->
+        <!-- Шкала перетягивания каната -->
         <div class="tug-of-war-container">
             <div class="team-label red-label">🔴 RED: <span id="red-score-display">0</span></div>
             <div class="tug-bar-bg">
@@ -33,25 +30,34 @@
             <div class="team-label green-label"><span id="green-score-display">0</span> :GREEN 🟢</div>
         </div>
 
+        <!-- Метрики -->
         <div class="metrics">
             <div class="metric"><div class="lbl">THREAT LVL</div><div class="val" id="m-level">1</div></div>
             <div class="metric"><div class="lbl">CPU LOAD</div><div class="bar"><div class="fill load" id="m-load"></div></div><div class="val" id="m-load-txt">0%</div></div>
             <div class="metric"><div class="lbl">ТВОЙ СЧЁТ</div><div class="val" id="m-score" style="color: #ffaa00;">0</div></div>
         </div>
 
-        <!-- ПАНЕЛЬ ПОДСКАЗОК -->
-                <!-- ИИ-ПОМОЩНИК -->
+        <!-- ИИ-Помощник -->
         <div id="ai-helper" class="ai-helper hidden">
             <div class="ai-avatar">🤖</div>
             <div class="ai-text">
-                <strong>ИИ-Помощник:</strong> <span id="ai-helper-text">Текст подсказки</span>
+                <strong>ИИ-Помощник:</strong> <span id="ai-helper-text">Подсказка</span>
             </div>
-            <button class="ai-close" onclick="document.getElementById('ai-helper').classList.add('hidden')">×</button
+            <button class="ai-close" onclick="document.getElementById('ai-helper').classList.add('hidden')">×</button>
         </div>
 
+        <!-- Тревога -->
+        <div id="alert-banner" class="alert-banner hidden">
+            🚨 ВНИМАНИЕ! СЕРВЕР ВЗЛОМАН ИЛИ КРИТИЧЕСКИ ПОВРЕЖДЕН! ДЕЙСТВУЙ! 🚨
+        </div>
+
+        <!-- Карта серверов -->
         <div class="server-map" id="server-map"></div>
+
+        <!-- Полоса флагов -->
         <div class="flags-bar" id="flags-bar"></div>
 
+        <!-- Рабочая область -->
         <div class="workspace">
             <div class="terminal-wrap">
                 <div class="term-header">
@@ -66,19 +72,16 @@
             </div>
 
             <div class="sidebar">
-                <!-- БЫСТРЫЕ ДЕЙСТВИЯ -->
                 <div class="panel quick-actions">
-                    <div class="panel-title">⚡ БЫСТРЫЕ ДЕЙСТВИЯ (Нажми, чтобы вставить)</div>
+                    <div class="panel-title">⚡ БЫСТРЫЕ ДЕЙСТВИЯ (1 клик = действие)</div>
                     <div id="quick-buttons" class="quick-buttons"></div>
                 </div>
 
-                <!-- КВЕСТЫ -->
                 <div class="panel quests-panel">
                     <div class="panel-title">🎯 АКТИВНЫЕ КВЕСТЫ</div>
                     <div class="quests-list" id="quests-list"></div>
                 </div>
 
-                <!-- СОБЫТИЯ -->
                 <div class="panel events-panel">
                     <div class="panel-title">⚡ СОБЫТИЯ</div>
                     <div class="events-list" id="events-list"></div>
@@ -93,107 +96,114 @@
         const input = document.getElementById('cmd-input');
         let cmdHistory = [];
         let histIdx = -1;
+        let currentRank = '';
+        let lastCritAlert = null;
 
-        // Базовые команды для кнопок
-               const QUICK_ACTIONS_RED = [
-            { label: '🔍 Scan All', cmd: 'scan --target=all' },
-            { label: '💉 Exploit Web (SQL)', cmd: "exploit --server=web --type=sqli --payload=\"' OR '1'='1\"" },
-            { label: '💣 Flood Web', cmd: 'flood --duration=5' },
-            { label: '📂 Cat Admin File', cmd: 'cat --server=admin --file=admin_credentials.enc' },
-            { label: '🔓 Decrypt File', cmd: 'decrypt --file=admin_credentials.enc --key=CIPHER' },
-            { label: '🎭 Impersonate', cmd: 'impersonate --user="Имя_Зеленого" --password=ПАРОЛЬ' },
-            { label: '🚩 Capture Flag', cmd: 'capture_flag --server=web' }
-        ];
-        const QUICK_ACTIONS_GREEN = [
-            { label: '👁️ Monitor Logs', cmd: 'monitor --log=recent' },
-            { label: '🛡️ Patch Web SQL', cmd: 'patch --server=web --module=sql' },
-            { label: '🔒 Harden Core', cmd: 'harden --server=core' },
-            { label: '🕵️ Forensics Web', cmd: 'forensics --server=web' },
-            { label: '🍯 Honeypot Backup', cmd: 'create_honeypot --server=backup' },
-            { label: '🔌 Isolate Web', cmd: 'isolate --server=web' },
-            { label: '🔄 Restore Web', cmd: 'restore --server=web' },
-            { label: '👢 Reboot System', cmd: 'reboot --force' }
-        ];
-
-                        function renderQuickButtons() {
-            const container = document.getElementById('quick-buttons');
-            const actions = TEAM === 'red' ? QUICK_ACTIONS_RED : QUICK_ACTIONS_GREEN;
-            
-            container.innerHTML = actions.map(a => {
-                const safeCmd = a.cmd.replace(/"/g, '&quot;');
-                return `<button class="quick-btn" data-cmd="${safeCmd}" data-label="${a.label}">${a.label}</button>`;
-            }).join('');
-
-            document.querySelectorAll('.quick-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const cmd = btn.getAttribute('data-cmd');
-                    const label = btn.getAttribute('data-label');
-                    
-                    // Визуально показываем в терминале, что нажата кнопка
-                    print(`<span class="prompt-out">${TEAM === 'red' ? '>' : '$'}</span> [MACRO: ${label}]`, 'cmd-line');
-                    print(`<span style="color:#666; font-size:0.9em;">Executing: ${cmd}</span>`, 'out-info');
-                    
-                    // Отправляем команду на сервер
-                    try {
-                        const res = await fetch('/api/command', {
-                            method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({command: cmd})
-                        });
-                        const data = await res.json();
-                        
-                        // Показываем результат с небольшой задержкой для эффекта
-                        setTimeout(() => {
-                            printCmd("[RESULT]", data.output, data.success);
-                            if (data.hints && data.hints.length > 0) {
-                                showAIHelper(data.hints[0]);
-                            }
-                        }, 300);
-                    } catch (e) {
-                        printCmd("[RESULT]", '[NET ERROR]', false);
-                    }
-                });
-            });
+        // === ЗВУКИ (Web Audio API) ===
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'breach') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(110, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(55, audioCtx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'levelup') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(880, audioCtx.currentTime + 0.2);
+                osc.frequency.linearRampToValueAtTime(1320, audioCtx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+            }
         }
 
-        function fillCommand(cmd) {
-            input.value = cmd;
-            input.focus();
-            // Ставим курсор в конец для удобства редактирования
-            input.setSelectionRange(cmd.length, cmd.length);
+        // === АНИМАЦИЯ "МАТРИЧНОЙ" РАСШИФРОВКИ ===
+        function scrambleText(element, finalText) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
+            let iterations = 0;
+            const interval = setInterval(() => {
+                element.innerHTML = finalText.split('').map((letter, index) => {
+                    if (index < iterations) return finalText[index];
+                    return chars[Math.floor(Math.random() * chars.length)];
+                }).join('');
+                if (iterations >= finalText.length) {
+                    clearInterval(interval);
+                    element.innerHTML = finalText;
+                }
+                iterations += 1/2;
+            }, 30);
         }
 
+        // === ВЫВОД В ТЕРМИНАЛ ===
         function print(text, cls = '') {
             const div = document.createElement('div');
             div.className = 'line ' + cls;
-            div.innerHTML = text;
             term.appendChild(div);
+            scrambleText(div, text);
             term.scrollTop = term.scrollHeight;
             while (term.children.length > 200) term.removeChild(term.firstChild);
         }
 
         function printCmd(cmd, out, success) {
-            print(`<span class="prompt-out">${TEAM === 'red' ? '>' : '$'}</span> ${escapeHtml(cmd)}`, 'cmd-line');
+            print(`> ${cmd}`, 'cmd-line');
             const cls = success ? 'out-ok' : (out.includes('BLOCKED') || out.includes('ERROR') || out.includes('FAILED') || out.includes('COOLDOWN') ? 'out-err' : 'out-info');
-            print(escapeHtml(out).replace(/\n/g, '<br>'), cls);
+            print(out, cls);
         }
 
         function escapeHtml(s) {
             return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         }
 
-                function showAIHelper(text) {
+        // === ТРЯСКА ЭКРАНА ===
+        function triggerShake() {
+            document.body.classList.add('screen-shake');
+            setTimeout(() => document.body.classList.remove('screen-shake'), 500);
+        }
+
+        // === TOAST-УВЕДОМЛЕНИЯ ===
+        function showToast(message, type = 'normal') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 4500);
+        }
+
+        // === ИИ-ПОМОЩНИК ===
+        function showAIHelper(text) {
             const box = document.getElementById('ai-helper');
             document.getElementById('ai-helper-text').textContent = text;
             box.classList.remove('hidden');
-            playSound('success'); // Приятный звук подсказки
+            playSound('success');
         }
 
-        let currentRank = '';
+        // === LEVEL UP АНИМАЦИЯ ===
         function checkLevelUp(newRank) {
             if (currentRank && newRank !== currentRank) {
                 currentRank = newRank;
-                playSound('breach'); // Торжественный звук
+                playSound('levelup');
                 const modal = document.createElement('div');
                 modal.className = 'levelup-modal';
                 modal.innerHTML = `
@@ -210,7 +220,60 @@
                 currentRank = newRank;
             }
         }
-        
+
+        // === КНОПКИ-МАКРОСЫ ===
+        const QUICK_ACTIONS_RED = [
+            { label: '🔍 Scan All', cmd: 'scan --target=all' },
+            { label: '💉 Exploit Web (SQL)', cmd: "exploit --server=web --type=sqli --payload=\"' OR '1'='1\"" },
+            { label: '💣 Flood Web', cmd: 'flood --duration=5' },
+            { label: '📂 Cat Admin File', cmd: 'cat --server=admin --file=admin_credentials.enc' },
+            { label: '🔓 Decrypt File', cmd: 'decrypt --file=admin_credentials.enc --key=CIPHER' },
+            { label: '🎭 Impersonate', cmd: 'impersonate --user="ИМЯ" --password=ПАРОЛЬ' },
+            { label: '🚩 Capture Flag', cmd: 'capture_flag --server=web' }
+        ];
+        const QUICK_ACTIONS_GREEN = [
+            { label: '👁️ Monitor Logs', cmd: 'monitor --log=recent' },
+            { label: '🛡️ Patch Web SQL', cmd: 'patch --server=web --module=sql' },
+            { label: '🔒 Harden Core', cmd: 'harden --server=core' },
+            { label: '🕵️ Forensics Web', cmd: 'forensics --server=web' },
+            { label: '🍯 Honeypot Backup', cmd: 'create_honeypot --server=backup' },
+            { label: '🔌 Isolate Web', cmd: 'isolate --server=web' },
+            { label: '🔄 Restore Web', cmd: 'restore --server=web' },
+            { label: '👢 Reboot System', cmd: 'reboot --force' }
+        ];
+
+        function renderQuickButtons() {
+            const container = document.getElementById('quick-buttons');
+            const actions = TEAM === 'red' ? QUICK_ACTIONS_RED : QUICK_ACTIONS_GREEN;
+            container.innerHTML = actions.map(a => {
+                const safeCmd = a.cmd.replace(/"/g, '&quot;');
+                return `<button class="quick-btn" data-cmd="${safeCmd}" data-label="${a.label}">${a.label}</button>`;
+            }).join('');
+            document.querySelectorAll('.quick-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const cmd = btn.getAttribute('data-cmd');
+                    const label = btn.getAttribute('data-label');
+                    print(`[MACRO: ${label}]`, 'cmd-line');
+                    print(`Executing: ${cmd}`, 'out-info');
+                    try {
+                        const res = await fetch('/api/command', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({command: cmd})
+                        });
+                        const data = await res.json();
+                        setTimeout(() => {
+                            printCmd("[RESULT]", data.output, data.success);
+                            if (data.hints && data.hints.length > 0) showAIHelper(data.hints[0]);
+                        }, 300);
+                    } catch (e) {
+                        printCmd("[RESULT]", '[NET ERROR]', false);
+                    }
+                });
+            });
+        }
+
+        // === ВВОД КОМАНД ВРУЧНУЮ ===
         input.addEventListener('keydown', async (e) => {
             if (e.key === 'Enter') {
                 const cmd = input.value.trim();
@@ -218,14 +281,12 @@
                 cmdHistory.unshift(cmd);
                 histIdx = -1;
                 input.value = '';
-                
                 if (cmd === 'help') {
-                    print('<span class="h-title">═══ ДОСТУПНЫЕ КОМАНДЫ ═══</span>', 'out-info');
+                    print('═══ ДОСТУПНЫЕ КОМАНДЫ ═══', 'out-info');
                     print('Используй кнопки справа для быстрых действий или вводи команды вручную.', 'out-info');
                     return;
                 }
                 if (cmd === 'clear') { term.innerHTML = ''; return; }
-                
                 try {
                     const res = await fetch('/api/command', {
                         method: 'POST',
@@ -234,11 +295,7 @@
                     });
                     const data = await res.json();
                     printCmd(cmd, data.output, data.success);
-                    
-                    // Показываем подсказку, если она есть
-                    if (data.hints && data.hints.length > 0) {
-                        showHint(data.hints[0]);
-                    }
+                    if (data.hints && data.hints.length > 0) showAIHelper(data.hints[0]);
                 } catch (e) {
                     printCmd(cmd, '[NET ERROR] Connection lost', false);
                 }
@@ -252,48 +309,36 @@
             }
         });
 
-        function showHint(text) {
-            const box = document.getElementById('hint-box');
-            document.getElementById('hint-text').textContent = text;
-            box.classList.remove('hidden');
-            // Скрыть через 10 секунд
-            setTimeout(() => box.classList.add('hidden'), 10000);
-        }
-
+        // === ОБНОВЛЕНИЕ СТАТУСА ===
         async function updateStatus() {
             try {
                 const res = await fetch('/api/status');
                 const d = await res.json();
-                
+
                 if (d.game_over) {
-                    print(`<span class="out-err">═══ GAME OVER ═══</span>`, '');
-                    print(`<span class="out-err">WINNER: ${d.winner.toUpperCase()} TEAM</span>`, '');
+                    print('═══ GAME OVER ═══', 'out-err');
+                    print(`WINNER: ${d.winner.toUpperCase()} TEAM`, 'out-err');
                     input.disabled = true;
                     return;
                 }
-                
+
                 document.getElementById('m-level').textContent = d.level;
                 document.getElementById('rank').textContent = d.rank;
-                                // Проверка повышения уровня
                 checkLevelUp(d.rank);
-                
                 document.getElementById('m-score').textContent = d.score;
-                
-                // Обновление шкалы перетягивания каната
-                const totalScore = d.red_score + d.green_score;
-                let redPercent = 50;
-                if (totalScore > 0) {
-                    redPercent = (d.red_score / totalScore) * 100;
-                }
-                document.getElementById('tug-bar').style.width = redPercent + '%';
-                document.getElementById('red-score-display').textContent = d.red_score;
-                document.getElementById('green-score-display').textContent = d.green_score;
-                document.getElementById('m-score').textContent = d.score;
-                
+
                 document.getElementById('m-load').style.width = d.load + '%';
                 document.getElementById('m-load-txt').textContent = d.load + '%';
                 document.getElementById('m-load').style.background = d.load > 70 ? '#ff0033' : d.load > 40 ? '#ffaa00' : '#00aaff';
-                
+
+                // Шкала каната
+                const totalScore = d.red_score + d.green_score;
+                let redPercent = 50;
+                if (totalScore > 0) redPercent = (d.red_score / totalScore) * 100;
+                document.getElementById('tug-bar').style.width = redPercent + '%';
+                document.getElementById('red-score-display').textContent = d.red_score;
+                document.getElementById('green-score-display').textContent = d.green_score;
+
                 // Тревога
                 const alertBanner = document.getElementById('alert-banner');
                 if (d.alerts && d.alerts.length > 0) {
@@ -305,7 +350,6 @@
                 }
 
                 // Карта серверов
-                                // Обновляем визуальную карту сети
                 const map = document.getElementById('server-map');
                 map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
                     const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
@@ -313,24 +357,25 @@
                         <div class="server-node ${statusClass}">
                             <div class="srv-name">${name.toUpperCase()}</div>
                             <div class="srv-hp">HP: ${info.hp}%</div>
-                            ${info.controlled ? `<div style="color:#ff0033;font-size:0.7em;margin-top:3px">[ROOT]</div>` : ''}
+                            <div class="srv-status">${info.status}</div>
+                            ${info.controlled ? `<div class="srv-ctrl">[${info.controlled.toUpperCase()}]</div>` : ''}
                         </div>
                     `;
                 }).join('');
-                
+
                 // Флаги
                 const flagsList = document.getElementById('flags-bar');
-                flagsList.innerHTML = d.flags.length ? d.flags.map(f => 
+                flagsList.innerHTML = d.flags.length ? d.flags.map(f =>
                     `<div class="flag-item-mini">🚩 ${f.server.toUpperCase()} (до ${f.expires})</div>`
                 ).join('') : '';
-                
-                // Квесты с кнопками
+
+                // Квесты
                 const quests = document.getElementById('quests-list');
                 quests.innerHTML = d.quests.length ? d.quests.map(q => {
                     let optionsHtml = '';
                     if (q.options && q.options.length > 0) {
-                        optionsHtml = '<div class="quest-options">' + q.options.map(opt => 
-                            `<button class="quest-opt-btn" onclick="fillCommand('solve_quest --answer=${opt}')">${opt}</button>`
+                        optionsHtml = '<div class="quest-options">' + q.options.map(opt =>
+                            `<button class="quest-opt-btn" onclick="fillAndSend('solve_quest --answer=${opt}')">${opt}</button>`
                         ).join('') + '</div>';
                     }
                     return `
@@ -341,13 +386,13 @@
                         </div>
                     `;
                 }).join('') : '<div class="ev-muted">Нет активных квестов</div>';
-                
+
                 // События
                 const ev = document.getElementById('events-list');
-                ev.innerHTML = d.events.length ? d.events.map(e => 
+                ev.innerHTML = d.events.length ? d.events.map(e =>
                     `<div class="ev ${e.priority === 'high' ? 'ev-high' : ''}"><span class="ev-time">${e.time}</span> ${escapeHtml(e.text)}</div>`
                 ).join('') : '<div class="ev-muted">Нет событий</div>';
-                
+
                 // Бейджи
                 const impBadge = document.getElementById('impersonate-badge');
                 if (d.impersonating) {
@@ -356,7 +401,7 @@
                 } else {
                     impBadge.style.display = 'none';
                 }
-                
+
                 if (d.blacklisted) {
                     input.disabled = true;
                     input.placeholder = '[BLACKLISTED] Жди...';
@@ -365,187 +410,60 @@
                     input.placeholder = "Введи команду или используй кнопки 👉";
                 }
 
+                // Toast при критической тревоге
+                if (d.alerts && d.alerts.length > 0) {
+                    const critAlert = d.alerts.find(a => a.priority === 'critical');
+                    if (critAlert && lastCritAlert !== critAlert.server) {
+                        lastCritAlert = critAlert.server;
+                        showToast(`⚠️ ТРЕВОГА: Сервер ${critAlert.server.toUpperCase()} взломан!`, 'critical');
+                        playSound('breach');
+                        setTimeout(() => { lastCritAlert = null; }, 10000);
+                    }
+                }
+
             } catch(e) {}
         }
 
-        print('<span class="boot">[BOOT] CYBER SIEGE v8.0 initialized...</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Anti-spam & Hint systems active.</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> or use quick buttons.</span>', 'boot-line');
-        print('', '');
-        
-        renderQuickButtons();
-        input.focus();
-        document.body.addEventListener('click', (e) => {
-            if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') input.focus();
-        });
-        
-        updateStatus();
-        setInterval(updateStatus, 2000);
-    </script>
-
-        <!-- ВСТРОЕННЫЕ ЗВУКИ (Base64, чтобы не грузить файлы) -->
-    <audio id="snd-success" src="data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio> 
-    <!-- Примечание: выше пустой заглушка, ниже реальные короткие звуки -->
-    
-    <script>
-        // Короткие звуковые эффекты (Base64)
-        const sndSuccess = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAAAA=="); // Заглушка, заменим на реальную ниже
-        // Реальные звуки (короткие beep и buzz)
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        
-        function playSound(type) {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            
-            if (type === 'success') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.3);
-            } else if (type === 'error') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
-                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.2);
-            } else if (type === 'breach') {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(110, audioCtx.currentTime);
-                osc.frequency.linearRampToValueAtTime(55, audioCtx.currentTime + 0.5);
-                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.5);
-            }
+        function fillAndSend(cmd) {
+            input.value = cmd;
+            input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
         }
 
-        // ЭФФЕКТ "МАТРИЧНОЙ" РАСШИФРОВКИ ТЕКСТА
-        function scrambleText(element, finalText) {
-            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
-            let iterations = 0;
-            const maxIterations = 10;
-            
-            const interval = setInterval(() => {
-                element.innerHTML = finalText.split('').map((letter, index) => {
-                    if (index < iterations) return finalText[index];
-                    return chars[Math.floor(Math.random() * chars.length)];
-                }).join('');
-                
-                if (iterations >= finalText.length) {
-                    clearInterval(interval);
-                    element.innerHTML = finalText; // Финальная очистка
-                }
-                iterations += 1/2; // Скорость расшифровки
-            }, 30);
-        }
-
-        // Обновляем функцию print, чтобы использовать анимацию
-        const originalPrint = print;
-        print = function(text, cls = '') {
-            const div = document.createElement('div');
-            div.className = 'line ' + cls;
-            term.appendChild(div);
-            
-            // Запускаем эффект расшифровки
-            scrambleText(div, text);
-            
-            term.scrollTop = term.scrollHeight;
-            while (term.children.length > 200) term.removeChild(term.firstChild);
-        };
-
-        // Тряска экрана при взломе
-        function triggerShake() {
-            document.body.classList.add('screen-shake');
-            setTimeout(() => document.body.classList.remove('screen-shake'), 500);
-        }
-
-        // Перехватываем ответы от сервера для звуков и тряски
-                // Перехватываем запросы для игровых эффектов
+        // === ПЕРЕХВАТ ЗАПРОСОВ ДЛЯ ЗВУКОВ ===
         const originalFetch = window.fetch;
         window.fetch = async function(...args) {
             const response = await originalFetch(...args);
-            
-            // Если это команда, добавляем визуальные эффекты
             if (args[0].includes('/api/command')) {
                 const clone = response.clone();
                 const data = await clone.json();
-                
-                // 1. Звуки
                 if (data.success) {
                     playSound('success');
                     if (data.output.includes('BREACH') || data.output.includes('COMPROMISED')) {
                         playSound('breach');
                         triggerShake();
-                        showToast(`🚨 ВЗЛОМ УСПЕШЕН: ${data.output.split(']')[1] || 'SERVER COMPROMISED'}`, 'critical');
+                        showToast(`🚨 ВЗЛОМ: ${data.output.split(']')[1] || 'SERVER COMPROMISED'}`, 'critical');
                     }
                 } else {
                     playSound('error');
-                }
-
-                // 2. Анимация "подбора" в терминале для тяжелых команд
-                const cmd = args[1].body ? JSON.parse(args[1].body).command : '';
-                if (cmd.startsWith('exploit') || cmd.startsWith('decrypt') || cmd.startsWith('brute')) {
-                    const hackDiv = document.createElement('div');
-                    hackDiv.className = 'hack-animation';
-                    term.appendChild(hackDiv);
-                    term.scrollTop = term.scrollHeight;
-                    
-                    let iterations = 0;
-                    const hexChars = '0123456789ABCDEF';
-                    const interval = setInterval(() => {
-                        let fakeHex = '';
-                        for(let i=0; i<40; i++) fakeHex += hexChars[Math.floor(Math.random()*16)] + ' ';
-                        hackDiv.textContent = `> PROCESSING: ${fakeHex}`;
-                        iterations++;
-                        if (iterations > 8) { // ~240ms анимации
-                            clearInterval(interval);
-                            hackDiv.remove();
-                            // Теперь печатаем реальный ответ
-                            printCmd(cmd, data.output, data.success);
-                            if (data.hints && data.hints.length > 0) showHint(data.hints[0]);
-                        }
-                    }, 30);
-                    return response; // Прерываем стандартный вывод, так как мы уже вызвали printCmd
-                }
-            }
-            
-            // Если это обновление статуса, проверяем тревоги для уведомлений
-            if (args[0].includes('/api/status')) {
-                const clone = response.clone();
-                const data = await clone.json();
-                if (data.alerts && data.alerts.length > 0) {
-                    const critAlert = data.alerts.find(a => a.priority === 'critical');
-                    if (critAlert && !window.lastCritAlert) {
-                        window.lastCritAlert = critAlert.server;
-                        showToast(`⚠️ ТРЕВОГА: Сервер ${critAlert.server.toUpperCase()} взломан!`, 'critical');
-                        playSound('breach');
-                        setTimeout(() => { window.lastCritAlert = null; }, 10000); // Сброс через 10 сек
-                    }
                 }
             }
             return response;
         };
 
-        // Функция для показа всплывающих уведомлений
-        function showToast(message, type = 'normal') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = `toast ${type}`;
-            toast.textContent = message;
-            container.appendChild(toast);
-            
-            // Удаляем из DOM после завершения анимации (4.5 секунды)
-            setTimeout(() => {
-                if (toast.parentNode) toast.parentNode.removeChild(toast);
-            }, 4500);
-        }
+        // === СТАРТ ===
+        print('[BOOT] CYBER SIEGE v9.0 initialized...', 'boot-line');
+        print('[BOOT] Anti-spam, hints & sound systems active.', 'boot-line');
+        print('[BOOT] Type help or use quick buttons.', 'boot-line');
+        print('', '');
+
+        renderQuickButtons();
+        input.focus();
+        document.body.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') input.focus();
+        });
+
+        updateStatus();
+        setInterval(updateStatus, 2000);
     </script>
 </body>
 </html>

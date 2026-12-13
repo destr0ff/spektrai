@@ -558,3 +558,134 @@ header {
 .hint-box {
     box-shadow: 0 0 15px rgba(0, 170, 255, 0.4);
 }
+
+
+/* === ВИДЕОИГРОВЫЕ ЭФФЕКТЫ === */
+
+/* 1. CRT Overlay (Сканирующие линии и мерцание) */
+body::after {
+    content: " ";
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    z-index: 9999;
+    background-size: 100% 2px, 3px 100%;
+    pointer-events: none; /* Пропускает клики сквозь себя */
+    animation: flicker 0.15s infinite;
+}
+
+@keyframes flicker {
+    0% { opacity: 0.97; }
+    50% { opacity: 1.0; }
+    100% { opacity: 0.98; }
+}
+
+/* 2. Всплывающие уведомления (Toasts) */
+.toast-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.toast {
+    background: rgba(0, 0, 0, 0.9);
+    border-left: 4px solid #00ff88;
+    color: #fff;
+    padding: 15px 20px;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.95em;
+    box-shadow: 0 0 15px rgba(0, 255, 136, 0.3);
+    animation: slideInRight 0.3s ease-out, fadeOut 0.5s ease-in 3.5s forwards;
+    max-width: 350px;
+}
+.toast.critical {
+    border-left-color: #ff0033;
+    box-shadow: 0 0 15px rgba(255, 0, 51, 0.4);
+    animation: slideInRight 0.3s ease-out, shake 0.5s ease-in-out, fadeOut 0.5s ease-in 4.5s forwards;
+}
+
+@keyframes slideInRight {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+@keyframes fadeOut {
+    to { opacity: 0; transform: translateY(-10px); }
+}
+
+/* 3. Улучшенная карта сети (Визуальные ноды) */
+.server-map {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+    margin-bottom: 20px;
+    padding: 20px;
+    background: rgba(0, 20, 10, 0.3);
+    border: 1px solid #003322;
+    border-radius: 8px;
+    position: relative;
+}
+
+.server-node {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border: 2px solid #00ff88;
+    background: rgba(0, 0, 0, 0.8);
+    position: relative;
+    transition: all 0.3s ease;
+    z-index: 2;
+}
+.server-node.compromised {
+    border-color: #ff0033;
+    background: rgba(50, 0, 0, 0.8);
+    animation: breachPulse 1s infinite;
+}
+.server-node.offline {
+    border-color: #666;
+    background: rgba(20, 20, 20, 0.9);
+    opacity: 0.6;
+}
+.srv-name { font-size: 1.1em; font-weight: bold; color: #00ff88; }
+.server-node.compromised .srv-name { color: #ff0033; }
+.srv-hp { font-size: 0.8em; color: #88ffaa; margin-top: 5px; }
+
+/* Линии связи между серверами (упрощенная визуализация) */
+.server-map::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 10%;
+    right: 10%;
+    height: 2px;
+    background: repeating-linear-gradient(90deg, #00ff88 0, #00ff88 10px, transparent 10px, transparent 20px);
+    opacity: 0.3;
+    z-index: 1;
+    animation: dataFlow 1s linear infinite;
+}
+@keyframes dataFlow {
+    from { background-position: 0 0; }
+    to { background-position: 20px 0; }
+}
+
+/* 4. Анимация "взлома" в терминале */
+.hack-animation {
+    color: #00ff88;
+    font-size: 0.8em;
+    line-height: 1.2;
+    opacity: 0.7;
+    margin: 5px 0;
+    font-family: 'Courier New', monospace;
+}

@@ -306,5 +306,109 @@
         updateStatus();
         setInterval(updateStatus, 2000);
     </script>
+
+        <!-- ВСТРОЕННЫЕ ЗВУКИ (Base64, чтобы не грузить файлы) -->
+    <audio id="snd-success" src="data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU"></audio> 
+    <!-- Примечание: выше пустой заглушка, ниже реальные короткие звуки -->
+    
+    <script>
+        // Короткие звуковые эффекты (Base64)
+        const sndSuccess = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAAAA=="); // Заглушка, заменим на реальную ниже
+        // Реальные звуки (короткие beep и buzz)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'breach') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(110, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(55, audioCtx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            }
+        }
+
+        // ЭФФЕКТ "МАТРИЧНОЙ" РАСШИФРОВКИ ТЕКСТА
+        function scrambleText(element, finalText) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
+            let iterations = 0;
+            const maxIterations = 10;
+            
+            const interval = setInterval(() => {
+                element.innerHTML = finalText.split('').map((letter, index) => {
+                    if (index < iterations) return finalText[index];
+                    return chars[Math.floor(Math.random() * chars.length)];
+                }).join('');
+                
+                if (iterations >= finalText.length) {
+                    clearInterval(interval);
+                    element.innerHTML = finalText; // Финальная очистка
+                }
+                iterations += 1/2; // Скорость расшифровки
+            }, 30);
+        }
+
+        // Обновляем функцию print, чтобы использовать анимацию
+        const originalPrint = print;
+        print = function(text, cls = '') {
+            const div = document.createElement('div');
+            div.className = 'line ' + cls;
+            term.appendChild(div);
+            
+            // Запускаем эффект расшифровки
+            scrambleText(div, text);
+            
+            term.scrollTop = term.scrollHeight;
+            while (term.children.length > 200) term.removeChild(term.firstChild);
+        };
+
+        // Тряска экрана при взломе
+        function triggerShake() {
+            document.body.classList.add('screen-shake');
+            setTimeout(() => document.body.classList.remove('screen-shake'), 500);
+        }
+
+        // Перехватываем ответы от сервера для звуков и тряски
+        const originalFetch = window.fetch;
+        window.fetch = async function(...args) {
+            const response = await originalFetch(...args);
+            if (args[0].includes('/api/command')) {
+                const clone = response.clone();
+                const data = await clone.json();
+                if (data.success) {
+                    playSound('success');
+                    if (data.output.includes('BREACH') || data.output.includes('COMPROMISED')) {
+                        playSound('breach');
+                        triggerShake();
+                    }
+                } else {
+                    playSound('error');
+                }
+            }
+            return response;
+        };
+    </script>
 </body>
 </html>

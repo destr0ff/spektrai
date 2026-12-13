@@ -518,3 +518,43 @@ header {
     border-left: 3px solid #ffaa00;
     padding-left: 8px;
 }
+
+/* === КРУТЫЕ АНИМАЦИИ === */
+
+/* Тряска экрана при взломе */
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+    20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+.screen-shake {
+    animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+/* Неоновое мигание при взломе сервера */
+@keyframes breachPulse {
+    0%, 100% { box-shadow: 0 0 5px #ff0033, inset 0 0 10px #ff0033; border-color: #ff0033; }
+    50% { box-shadow: 0 0 25px #ff0033, inset 0 0 20px #ff0033; border-color: #ffaaaa; }
+}
+.server-node.compromised {
+    animation: breachPulse 1.5s infinite;
+}
+
+/* Глитч-эффект для текста ошибок */
+@keyframes glitch {
+    0% { transform: translate(0); }
+    20% { transform: translate(-2px, 2px); }
+    40% { transform: translate(-2px, -2px); }
+    60% { transform: translate(2px, 2px); }
+    80% { transform: translate(2px, -2px); }
+    100% { transform: translate(0); }
+}
+.out-err {
+    animation: glitch 0.3s ease-in-out;
+    text-shadow: 2px 0 #ff0033, -2px 0 #00ffff;
+}
+
+/* Усиленное свечение для подсказок */
+.hint-box {
+    box-shadow: 0 0 15px rgba(0, 170, 255, 0.4);
+}

@@ -394,3 +394,127 @@ header {
     animation: matrixFall linear;
     text-shadow: 0 0 5px #00ff88;
 }
+
+/* === УМНЫЕ ПОДСКАЗКИ И ТРЕВОГИ === */
+.hint-box {
+    background: rgba(0, 170, 255, 0.15);
+    border: 2px solid #00aaff;
+    border-left: 6px solid #00aaff;
+    color: #88ccff;
+    padding: 12px 20px;
+    margin-bottom: 15px;
+    border-radius: 6px;
+    font-size: 1.1em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideDown 0.3s ease-out;
+}
+.hint-box.hidden { display: none; }
+.hint-icon { font-size: 1.5em; }
+
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Режим критической тревоги */
+.critical-mode #game-header {
+    border-color: #ff0033;
+    background: rgba(255, 0, 51, 0.1);
+    animation: headerPulse 1s infinite;
+}
+.critical-mode .logo { color: #ff0033; text-shadow: 0 0 15px #ff0033; }
+
+@keyframes headerPulse {
+    0%, 100% { box-shadow: 0 0 0 rgba(255, 0, 51, 0); }
+    50% { box-shadow: 0 0 30px rgba(255, 0, 51, 0.6); }
+}
+
+.alert-banner {
+    background: rgba(255, 0, 51, 0.2);
+    border: 2px solid #ff0033;
+    color: #ff0033;
+    padding: 15px;
+    margin-bottom: 15px;
+    font-weight: bold;
+    font-size: 1.2em;
+    text-align: center;
+    text-shadow: 0 0 10px #ff0033;
+    animation: blink 0.8s infinite;
+}
+.alert-banner.hidden { display: none; }
+
+/* Быстрые действия */
+.quick-actions { border-color: #ffaa00; }
+.quick-actions .panel-title { color: #ffaa00; border-bottom-color: #ffaa00; }
+.quick-buttons {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+.quick-btn {
+    background: rgba(255, 170, 0, 0.1);
+    border: 1px solid #ffaa00;
+    color: #ffcc66;
+    padding: 10px;
+    text-align: left;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9em;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+.quick-btn:hover {
+    background: rgba(255, 170, 0, 0.3);
+    color: #fff;
+    transform: translateX(5px);
+}
+
+/* Кнопки вариантов ответов в квестах */
+.quest-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+}
+.quest-opt-btn {
+    background: rgba(0, 255, 136, 0.1);
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-family: 'Courier New', monospace;
+    font-size: 0.9em;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+.quest-opt-btn:hover {
+    background: rgba(0, 255, 136, 0.3);
+    color: #fff;
+}
+
+/* Флаги вверху */
+.flags-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+.flag-item-mini {
+    background: rgba(255, 0, 255, 0.15);
+    border: 1px solid #ff00ff;
+    color: #ff88ff;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-weight: bold;
+    animation: pulse 2s infinite;
+}
+
+.ev-high {
+    color: #ffaa00;
+    font-weight: bold;
+    border-left: 3px solid #ffaa00;
+    padding-left: 8px;
+}

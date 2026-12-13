@@ -318,8 +318,11 @@ def cmd_red_scan(player, flags):
 def cmd_red_exploit(player, flags):
     ok, wait = check_cooldown(player, 'exploit')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
+    
     srv_name, atype, payload = flags.get('server', ''), flags.get('type', ''), flags.get('payload', '')
-    if not srv_name or not atype: return False, "[ERROR] Usage: exploit --server=<name> --type=<sqli|xss> --payload=\"<code>\"", []
+    if not srv_name or not atype: 
+        return False, "[ERROR] Usage: exploit --server=<name> --type=<sqli|xss> --payload=\"<code>\"", []
+    
     srv = get_server(srv_name)
     if not srv: return False, f"[ERROR] Unknown: {srv_name}", []
     if srv.status == 'offline': return False, f"[FAILED] {srv_name} offline", []
@@ -327,9 +330,31 @@ def cmd_red_exploit(player, flags):
         player.blacklisted_until = datetime.utcnow() + timedelta(seconds=60)
         db.session.commit()
         return False, "[HONEYPOT TRIGGERED] BLACKLISTED 60s", []
-    if srv_name == 'db' and not check_connection('web', 'db'): return False, "[BLOCKED] No route to db. Compromise web first!", []
-    if srv_name == 'admin' and not check_connection('web', 'admin'): return False, "[BLOCKED] No route to admin. Compromise web first!", []
-    if srv_name == 'core' and not (check_connection('admin', 'core') or check_connection('backup', 'core')): return False, "[BLOCKED] No route to core. Compromise admin or backup first!", []
+    
+    # === ИСПРАВЛЕННАЯ ЛОГИКА ПОСЛЕДОВАТЕЛЬНОСТИ ===
+    if srv_name == 'db':
+        web_srv = get_server('web')
+        if web_srv.status != 'compromised' or web_srv.controlled_by != 'red':
+            return False, "[BLOCKED] Нет маршрута! Сначала взломай web сервер.", []
+            
+    elif srv_name == 'admin':
+        web_srv = get_server('web')
+        if web_srv.status != 'compromised' or web_srv.controlled_by != 'red':
+            return False, "[BLOCKED] Нет маршрута! Сначала взломай web сервер.", []
+            
+    elif srv_name == 'backup':
+        db_srv = get_server('db')
+        if db_srv.status != 'compromised' or db_srv.controlled_by != 'red':
+            return False, "[BLOCKED] Нет маршрута! Сначала взломай db сервер.", []
+            
+    elif srv_name == 'core':
+        admin_srv = get_server('admin')
+        backup_srv = get_server('backup')
+        admin_ok = (admin_srv.status == 'compromised' and admin_srv.controlled_by == 'red')
+        backup_ok = (backup_srv.status == 'compromised' and backup_srv.controlled_by == 'red')
+        if not (admin_ok or backup_ok):
+            return False, "[BLOCKED] Нет маршрута! Сначала взломай admin ИЛИ backup сервер.", []
+    # ==============================================
     
     mod = ModuleDefense.query.filter_by(server=srv_name, module='sql' if atype == 'sqli' else 'xss').first()
     weak_payloads = ['admin', '1234', 'password', 'test', 'hello', 'qwerty']
@@ -361,6 +386,7 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на SQL-инъекцию. Попробуй: \"' OR '1'='1\"", []
+            
     elif atype == 'xss':
         is_xss = ('<' in payload and '>' in payload) or ('script' in payload_lower) or ('onerror' in payload_lower)
         if is_xss:
@@ -376,6 +402,7 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на XSS. Попробуй: \"<img src=x onerror=alert(1)>\"", []
+            
     return False, "[INVALID] Payload doesn't match pattern", []
 
 def cmd_red_cat(player, flags):

@@ -2,31 +2,39 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>CYBER SIEGE v6.0</title>
+    <title>CYBER SIEGE v8.0</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div class="main">
-        <header>
-            <div class="logo">⟁ CYBER SIEGE v6.0</div>
+    <div class="main" id="main-container">
+        <header id="game-header">
+            <div class="logo">⟁ CYBER SIEGE v8.0</div>
             <div class="op-info">
                 OPERATOR: <span class="op-name">{{ player_name }}</span> | 
-                FACTION: <span class="faction {{ team }}">{{ 'RED_TEAM // ATTACK' if team == 'red' else 'GREEN_TEAM // DEFENSE' }}</span> |
+                FACTION: <span class="faction {{ team }}">{{ '🔴 RED TEAM' if team == 'red' else '🟢 GREEN TEAM' }}</span> |
                 RANK: <span class="rank" id="rank">Script Kiddie</span>
                 <span id="impersonate-badge" class="impersonate-badge" style="display:none">🎭 IMPERSONATING</span>
             </div>
         </header>
 
+        <!-- ПАНЕЛЬ ТРЕВОГИ -->
+        <div id="alert-banner" class="alert-banner hidden">
+            🚨 ВНИМАНИЕ! СЕРВЕР ВЗЛОМАН ИЛИ КРИТИЧЕСКИ ПОВРЕЖДЕН! ДЕЙСТВУЙ! 🚨
+        </div>
+
         <div class="metrics">
             <div class="metric"><div class="lbl">THREAT LVL</div><div class="val" id="m-level">1</div></div>
             <div class="metric"><div class="lbl">CPU LOAD</div><div class="bar"><div class="fill load" id="m-load"></div></div><div class="val" id="m-load-txt">0%</div></div>
-            <div class="metric"><div class="lbl">COMPUTE PTS</div><div class="bar"><div class="fill cp" id="m-cp"></div></div><div class="val" id="m-cp-txt">100</div></div>
-            <div class="metric"><div class="lbl">CREDITS</div><div class="val" id="m-credits">$0</div></div>
-            <div class="metric"><div class="lbl">XP</div><div class="val" id="m-xp">0</div></div>
+            <div class="metric"><div class="lbl">SCORE</div><div class="val" id="m-score">0</div></div>
+        </div>
+
+        <!-- ПАНЕЛЬ ПОДСКАЗОК -->
+        <div id="hint-box" class="hint-box hidden">
+            <span class="hint-icon">💡</span>
+            <span id="hint-text">Подсказка появится здесь после успешного действия.</span>
         </div>
 
         <div class="server-map" id="server-map"></div>
-        
         <div class="flags-bar" id="flags-bar"></div>
 
         <div class="workspace">
@@ -38,26 +46,27 @@
                 <div class="terminal" id="terminal"></div>
                 <div class="input-line">
                     <span class="prompt" id="prompt">{{ '>' if team == 'red' else '$' }}</span>
-                    <input type="text" id="cmd-input" autocomplete="off" spellcheck="false" placeholder="Type command... (try 'help')">
+                    <input type="text" id="cmd-input" autocomplete="off" spellcheck="false" placeholder="Введи команду или используй кнопки справа 👉">
                 </div>
             </div>
 
             <div class="sidebar">
-                <div class="panel flags-panel">
-                    <div class="panel-title">🚩 ACTIVE FLAGS</div>
-                    <div class="flags-list" id="flags-list"></div>
+                <!-- БЫСТРЫЕ ДЕЙСТВИЯ -->
+                <div class="panel quick-actions">
+                    <div class="panel-title">⚡ БЫСТРЫЕ ДЕЙСТВИЯ (Нажми, чтобы вставить)</div>
+                    <div id="quick-buttons" class="quick-buttons"></div>
                 </div>
+
+                <!-- КВЕСТЫ -->
                 <div class="panel quests-panel">
-                    <div class="panel-title">🎯 ACTIVE QUESTS</div>
+                    <div class="panel-title">🎯 АКТИВНЫЕ КВЕСТЫ</div>
                     <div class="quests-list" id="quests-list"></div>
                 </div>
+
+                <!-- СОБЫТИЯ -->
                 <div class="panel events-panel">
-                    <div class="panel-title">⚡ GLOBAL EVENTS</div>
+                    <div class="panel-title">⚡ СОБЫТИЯ</div>
                     <div class="events-list" id="events-list"></div>
-                </div>
-                <div class="panel help-panel">
-                    <div class="panel-title">📖 COMMANDS</div>
-                    <div class="help-content" id="help-content"></div>
                 </div>
             </div>
         </div>
@@ -70,40 +79,41 @@
         let cmdHistory = [];
         let histIdx = -1;
 
-        const HELP_RED = `
-<span class="h-cmd">scan --target=&lt;server&gt;</span> <span class="h-cost">[10 CP]</span>
-<span class="h-cmd">exploit --server=&lt;name&gt; --type=&lt;sqli|xss&gt; --payload="&lt;code&gt;"</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">cat --server=&lt;name&gt; --file=&lt;filename&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">decrypt --file=&lt;name&gt; --key=&lt;keyword&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">impersonate --user=&lt;green&gt; --password=&lt;pass&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">deface --server=web --msg="&lt;text&gt;"</span> <span class="h-cost">[20 CP]</span>
-<span class="h-cmd">exfiltrate --server=db</span> <span class="h-cost">[25 CP]</span>
-<span class="h-cmd">brute --target=sys_backup</span> <span class="h-cost">[20 CP]</span>
-<span class="h-cmd">flood --duration=5</span> <span class="h-cost">[50 CP]</span>
-<span class="h-cmd">insider --sabotage=cooling</span> <span class="h-cost">[0 CP]</span>
-<span class="h-cmd">capture_flag --server=&lt;name&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">send_msg --to=&lt;user&gt; --msg="&lt;text&gt;" --key=&lt;key&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">analyze_anomaly --id=&lt;num&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
-<span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
-`;
-        const HELP_GREEN = `
-<span class="h-cmd">monitor --log=recent</span> <span class="h-cost">[10 CP]</span>
-<span class="h-cmd">patch --server=&lt;name&gt; --module=&lt;sql|xss|auth|net&gt;</span> <span class="h-cost">[20 CP]</span>
-<span class="h-cmd">harden --server=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
-<span class="h-cmd">forensics --server=&lt;name&gt;</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">create_honeypot --server=&lt;name&gt;</span> <span class="h-cost">[60 CP]</span>
-<span class="h-cmd">isolate --server=&lt;name&gt;</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">restore --server=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
-<span class="h-cmd">reboot --force</span> <span class="h-cost">[50 CP]</span>
-<span class="h-cmd">kick --user=&lt;name&gt;</span> <span class="h-cost">[40 CP]</span>
-<span class="h-cmd">change_pass --user=&lt;sys_backup|impersonate&gt; --new=&lt;pass&gt;</span> <span class="h-cost">[30 CP]</span>
-<span class="h-cmd">read_msg --key=&lt;key&gt;</span> <span class="h-cost">[Free]</span>
-<span class="h-cmd">solve_quest --answer=&lt;word&gt;</span> <span class="h-cost">[Quest]</span>
-<span class="h-cmd">stats</span> <span class="h-cost">[Free]</span>
-`;
+        // Базовые команды для кнопок
+        const QUICK_ACTIONS_RED = [
+            { label: '🔍 Scan All', cmd: 'scan --target=all' },
+            { label: '💉 Exploit Web (SQL)', cmd: "exploit --server=web --type=sqli --payload=\"' OR '1'='1\"" },
+            { label: '💣 Flood Web', cmd: 'flood --duration=5' },
+            { label: '📂 Cat Admin File', cmd: 'cat --server=admin --file=admin_credentials.enc' },
+            { label: '🔓 Decrypt File', cmd: 'decrypt --file=admin_credentials.enc --key=CIPHER' },
+            { label: '🎭 Impersonate', cmd: 'impersonate --user=ИМЯ --password=ПАРОЛЬ' },
+            { label: '🚩 Capture Flag', cmd: 'capture_flag --server=web' }
+        ];
+        const QUICK_ACTIONS_GREEN = [
+            { label: '👁️ Monitor Logs', cmd: 'monitor --log=recent' },
+            { label: '🛡️ Patch Web SQL', cmd: 'patch --server=web --module=sql' },
+            { label: '🔒 Harden Core', cmd: 'harden --server=core' },
+            { label: '🕵️ Forensics Web', cmd: 'forensics --server=web' },
+            { label: '🍯 Honeypot Backup', cmd: 'create_honeypot --server=backup' },
+            { label: '🔌 Isolate Web', cmd: 'isolate --server=web' },
+            { label: '🔄 Restore Web', cmd: 'restore --server=web' },
+            { label: '👢 Reboot System', cmd: 'reboot --force' }
+        ];
 
-        document.getElementById('help-content').innerHTML = TEAM === 'red' ? HELP_RED : HELP_GREEN;
+        function renderQuickButtons() {
+            const container = document.getElementById('quick-buttons');
+            const actions = TEAM === 'red' ? QUICK_ACTIONS_RED : QUICK_ACTIONS_GREEN;
+            container.innerHTML = actions.map(a => 
+                `<button class="quick-btn" onclick="fillCommand('${a.cmd.replace(/'/g, "\\'")}')">${a.label}</button>`
+            ).join('');
+        }
+
+        function fillCommand(cmd) {
+            input.value = cmd;
+            input.focus();
+            // Ставим курсор в конец для удобства редактирования
+            input.setSelectionRange(cmd.length, cmd.length);
+        }
 
         function print(text, cls = '') {
             const div = document.createElement('div');
@@ -116,7 +126,7 @@
 
         function printCmd(cmd, out, success) {
             print(`<span class="prompt-out">${TEAM === 'red' ? '>' : '$'}</span> ${escapeHtml(cmd)}`, 'cmd-line');
-            const cls = success ? 'out-ok' : (out.includes('BLOCKED') || out.includes('ERROR') || out.includes('FAILED') ? 'out-err' : 'out-info');
+            const cls = success ? 'out-ok' : (out.includes('BLOCKED') || out.includes('ERROR') || out.includes('FAILED') || out.includes('COOLDOWN') ? 'out-err' : 'out-info');
             print(escapeHtml(out).replace(/\n/g, '<br>'), cls);
         }
 
@@ -133,8 +143,8 @@
                 input.value = '';
                 
                 if (cmd === 'help') {
-                    print('<span class="h-title">═══ AVAILABLE COMMANDS ═══</span>', 'out-info');
-                    print(TEAM === 'red' ? HELP_RED : HELP_GREEN, 'out-info');
+                    print('<span class="h-title">═══ ДОСТУПНЫЕ КОМАНДЫ ═══</span>', 'out-info');
+                    print('Используй кнопки справа для быстрых действий или вводи команды вручную.', 'out-info');
                     return;
                 }
                 if (cmd === 'clear') { term.innerHTML = ''; return; }
@@ -147,6 +157,11 @@
                     });
                     const data = await res.json();
                     printCmd(cmd, data.output, data.success);
+                    
+                    // Показываем подсказку, если она есть
+                    if (data.hints && data.hints.length > 0) {
+                        showHint(data.hints[0]);
+                    }
                 } catch (e) {
                     printCmd(cmd, '[NET ERROR] Connection lost', false);
                 }
@@ -159,6 +174,14 @@
                 e.preventDefault();
             }
         });
+
+        function showHint(text) {
+            const box = document.getElementById('hint-box');
+            document.getElementById('hint-text').textContent = text;
+            box.classList.remove('hidden');
+            // Скрыть через 10 секунд
+            setTimeout(() => box.classList.add('hidden'), 10000);
+        }
 
         async function updateStatus() {
             try {
@@ -174,15 +197,68 @@
                 
                 document.getElementById('m-level').textContent = d.level;
                 document.getElementById('rank').textContent = d.rank;
+                document.getElementById('m-score').textContent = d.score;
+                
                 document.getElementById('m-load').style.width = d.load + '%';
                 document.getElementById('m-load-txt').textContent = d.load + '%';
                 document.getElementById('m-load').style.background = d.load > 70 ? '#ff0033' : d.load > 40 ? '#ffaa00' : '#00aaff';
-                document.getElementById('m-cp').style.width = d.cp + '%';
-                document.getElementById('m-cp-txt').textContent = d.cp;
-                document.getElementById('m-credits').textContent = '$' + d.credits;
-                document.getElementById('m-xp').textContent = d.xp;
                 
-                // Impersonation badge
+                // Тревога
+                const alertBanner = document.getElementById('alert-banner');
+                if (d.alerts && d.alerts.length > 0) {
+                    alertBanner.classList.remove('hidden');
+                    document.getElementById('main-container').classList.add('critical-mode');
+                } else {
+                    alertBanner.classList.add('hidden');
+                    document.getElementById('main-container').classList.remove('critical-mode');
+                }
+
+                // Карта серверов
+                const map = document.getElementById('server-map');
+                map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
+                    const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
+                    const controlClass = info.controlled === 'red' ? 'red-ctrl' : info.controlled === 'green' ? 'green-ctrl' : '';
+                    return `
+                        <div class="server-node ${statusClass} ${controlClass}">
+                            <div class="srv-name">${name.toUpperCase()}</div>
+                            <div class="srv-hp">HP: ${info.hp}%</div>
+                            <div class="srv-status">${info.status}</div>
+                            ${info.controlled ? `<div class="srv-ctrl">${info.controlled}</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+                
+                // Флаги
+                const flagsList = document.getElementById('flags-bar');
+                flagsList.innerHTML = d.flags.length ? d.flags.map(f => 
+                    `<div class="flag-item-mini">🚩 ${f.server.toUpperCase()} (до ${f.expires})</div>`
+                ).join('') : '';
+                
+                // Квесты с кнопками
+                const quests = document.getElementById('quests-list');
+                quests.innerHTML = d.quests.length ? d.quests.map(q => {
+                    let optionsHtml = '';
+                    if (q.options && q.options.length > 0) {
+                        optionsHtml = '<div class="quest-options">' + q.options.map(opt => 
+                            `<button class="quest-opt-btn" onclick="fillCommand('solve_quest --answer=${opt}')">${opt}</button>`
+                        ).join('') + '</div>';
+                    }
+                    return `
+                        <div class="quest">
+                            <div class="quest-q">${escapeHtml(q.question)}</div>
+                            ${optionsHtml}
+                            <div class="quest-reward">Награда: +${q.reward_score} Score</div>
+                        </div>
+                    `;
+                }).join('') : '<div class="ev-muted">Нет активных квестов</div>';
+                
+                // События
+                const ev = document.getElementById('events-list');
+                ev.innerHTML = d.events.length ? d.events.map(e => 
+                    `<div class="ev ${e.priority === 'high' ? 'ev-high' : ''}"><span class="ev-time">${e.time}</span> ${escapeHtml(e.text)}</div>`
+                ).join('') : '<div class="ev-muted">Нет событий</div>';
+                
+                // Бейджи
                 const impBadge = document.getElementById('impersonate-badge');
                 if (d.impersonating) {
                     impBadge.style.display = 'inline';
@@ -191,94 +267,30 @@
                     impBadge.style.display = 'none';
                 }
                 
-                const map = document.getElementById('server-map');
-                map.innerHTML = Object.entries(d.servers).map(([name, info]) => {
-                    const statusClass = info.status === 'compromised' ? 'compromised' : info.status === 'offline' ? 'offline' : 'online';
-                    const controlClass = info.controlled === 'red' ? 'red-ctrl' : info.controlled === 'green' ? 'green-ctrl' : '';
-                    const honeypotMark = info.honeypot && TEAM === 'green' ? ' honeypot' : '';
-                    return `
-                        <div class="server-node ${statusClass} ${controlClass}${honeypotMark}">
-                            <div class="srv-name">${name.toUpperCase()}</div>
-                            <div class="srv-hp">HP: ${info.hp}%</div>
-                            <div class="srv-status">${info.status}</div>
-                            ${info.controlled ? `<div class="srv-ctrl">${info.controlled}</div>` : ''}
-                            ${info.honeypot && TEAM === 'green' ? '<div class="srv-honeypot">🍯 TRAP</div>' : ''}
-                        </div>
-                    `;
-                }).join('');
-                
-                // Flags
-                const flagsList = document.getElementById('flags-list');
-                flagsList.innerHTML = d.flags.length ? d.flags.map(f => 
-                    `<div class="flag-item">🚩 ${f.server.toUpperCase()} (expires ${f.expires})</div>`
-                ).join('') : '<div class="ev-muted">No active flags</div>';
-                
-                const quests = document.getElementById('quests-list');
-                quests.innerHTML = d.quests.length ? d.quests.map(q => 
-                    `<div class="quest"><div class="quest-type">${q.type.toUpperCase()}</div><div class="quest-q">${escapeHtml(q.question)}</div><div class="quest-reward">+${q.reward_cp} CP, +$${q.reward_credits}</div></div>`
-                ).join('') : '<div class="ev-muted">No active quests</div>';
-                
-                const ev = document.getElementById('events-list');
-                ev.innerHTML = d.events.length ? d.events.map(e => 
-                    `<div class="ev"><span class="ev-time">${e.time}</span> ${escapeHtml(e.text)}</div>`
-                ).join('') : '<div class="ev-muted">No events</div>';
-                
-                if (d.saboteur && TEAM === 'green') {
-                    if (!document.getElementById('sab-warn')) {
-                        const w = document.createElement('div');
-                        w.id = 'sab-warn';
-                        w.className = 'alert-banner';
-                        w.innerHTML = '⚠ SABOTEUR DETECTED. Use: kick --user=&lt;name&gt;';
-                        document.querySelector('.workspace').prepend(w);
-                    }
-                }
-                if (d.blacklisted && TEAM === 'red') {
+                if (d.blacklisted) {
                     input.disabled = true;
-                    input.placeholder = '[BLACKLISTED] Wait...';
+                    input.placeholder = '[BLACKLISTED] Жди...';
                 } else {
                     input.disabled = false;
-                    input.placeholder = "Type command... (try 'help')";
+                    input.placeholder = "Введи команду или используй кнопки 👉";
                 }
-                if (d.is_saboteur && TEAM === 'red') {
-                    if (!document.getElementById('insider-hint')) {
-                        const w = document.createElement('div');
-                        w.id = 'insider-hint';
-                        w.className = 'alert-banner insider';
-                        w.innerHTML = '🕵 YOU ARE THE INSIDER. Use: insider --sabotage=cooling';
-                        document.querySelector('.workspace').prepend(w);
-                    }
-                }
+
             } catch(e) {}
         }
 
-        print('<span class="boot">[BOOT] CYBER SIEGE v6.0 initialized...</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Crypto module loaded. Encrypted files detected.</span>', 'boot-line');
-        print('<span class="boot">[BOOT] CTF flag system active. Flags spawn every 3 minutes.</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Anomaly detection enabled. Watch the logs carefully.</span>', 'boot-line');
-        print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> for commands.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] CYBER SIEGE v8.0 initialized...</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Anti-spam & Hint systems active.</span>', 'boot-line');
+        print('<span class="boot">[BOOT] Type <span class="h-cmd">help</span> or use quick buttons.</span>', 'boot-line');
         print('', '');
         
+        renderQuickButtons();
         input.focus();
-        document.body.addEventListener('click', () => input.focus());
+        document.body.addEventListener('click', (e) => {
+            if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') input.focus();
+        });
         
         updateStatus();
         setInterval(updateStatus, 2000);
-    </script>
-
-        <script>
-        // Matrix rain effect
-        function createMatrixChar() {
-            const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノ';
-            const char = document.createElement('div');
-            char.className = 'matrix-char';
-            char.textContent = chars[Math.floor(Math.random() * chars.length)];
-            char.style.left = Math.random() * 100 + 'vw';
-            char.style.animationDuration = (Math.random() * 3 + 2) + 's';
-            char.style.opacity = Math.random() * 0.5 + 0.2;
-            document.body.appendChild(char);
-            setTimeout(() => char.remove(), 5000);
-        }
-        setInterval(createMatrixChar, 200);
     </script>
 </body>
 </html>

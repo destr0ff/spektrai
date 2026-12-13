@@ -9,7 +9,7 @@ from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta
 
 app = Flask(__name__)
-app.secret_key = "cyber-siege-v8-antispam"
+app.secret_key = "cyber-siege-v8-fixed-shlex"
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
@@ -48,7 +48,6 @@ class Server(db.Model):
     status = db.Column(db.String(20), default='online')
     controlled_by = db.Column(db.String(10), nullable=True)
     honeypot = db.Column(db.Boolean, default=False)
-    last_attack_time = db.Column(db.DateTime, nullable=True)
 
 class ServerConnection(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -175,41 +174,21 @@ def get_player(): return Player.query.filter_by(name=session.get('player_name'))
 def get_server(name): return Server.query.filter_by(name=name).first()
 
 def check_cooldown(player, cmd_type):
-    """Умный cooldown: разные команды имеют разное время ожидания"""
     now = time.time()
-    cooldowns = {
-        'exploit': 5.0,
-        'flood': 8.0,
-        'brute': 4.0,
-        'patch': 3.0,
-        'harden': 6.0,
-        'isolate': 10.0,
-        'restore': 8.0,
-        'reboot': 5.0,
-        'kick': 5.0,
-        'scan': 2.0,
-        'monitor': 2.0,
-        'forensics': 4.0,
-        'default': 2.0
-    }
+    cooldowns = {'exploit': 5.0, 'flood': 8.0, 'brute': 4.0, 'patch': 3.0, 'harden': 6.0, 'isolate': 10.0, 'restore': 8.0, 'reboot': 5.0, 'kick': 5.0, 'scan': 2.0, 'monitor': 2.0, 'forensics': 4.0, 'default': 2.0}
     cooldown = cooldowns.get(cmd_type, cooldowns['default'])
-    
     if now - player.last_action < cooldown:
         return False, int(cooldown - (now - player.last_action))
-    
-    # Diminishing returns: повторные команды дают меньше очков
     if player.last_command_type == cmd_type:
         player.command_streak += 1
     else:
         player.command_streak = 0
         player.last_command_type = cmd_type
-    
     player.last_action = now
     db.session.commit()
     return True, 0
 
 def get_score_multiplier(player):
-    """Множитель очков: чем больше повторов, тем меньше очков"""
     if player.command_streak == 0: return 1.0
     if player.command_streak == 1: return 0.8
     if player.command_streak == 2: return 0.5
@@ -226,19 +205,16 @@ def add_score(player, amount):
     return actual_score
 
 def parse_command(cmd_str):
-    """Умный парсер команд с поддержкой кавычек"""
     try:
         parts = shlex.split(cmd_str)
     except ValueError:
-        # Если shlex не справился (например, незакрытые кавычки), используем обычный split
         parts = cmd_str.strip().split()
-    
     if not parts: return None, {}
     cmd, flags = parts[0].lower(), {}
     for p in parts[1:]:
         if p.startswith('--') and '=' in p:
             k, v = p[2:].split('=', 1)
-            flags[k] = v  # НЕ убираем кавычки — они важны для payload!
+            flags[k] = v
     return cmd, flags
 
 def log_action(player, team, command, output, success):
@@ -250,8 +226,8 @@ def check_connection(from_srv, to_srv):
 
 def compromise_server(server_name, team, player=None):
     srv = get_server(server_name)
-    if not srv or srv.status == 'offline': return
-    srv.status, srv.controlled_by, srv.last_attack_time = 'compromised', team, datetime.utcnow()
+    if not srv or srv.status == 'offline': return 0
+    srv.status, srv.controlled_by = 'compromised', team
     db.session.commit()
     if server_name == 'web':
         db.session.add(Defacement(server='web', message='🔴 HACKED BY RED TEAM 🔴'))
@@ -283,8 +259,7 @@ def spawn_flag():
     if (datetime.utcnow() - state.last_flag_spawn).total_seconds() < 120: return
     state.last_flag_spawn = datetime.utcnow()
     srv = random.choice(['web', 'db', 'backup', 'admin'])
-    flag_code = 'FLAG{' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=8)) + '}'
-    db.session.add(Flag(server=srv, flag_code=flag_code, expires_at=datetime.utcnow() + timedelta(minutes=2)))
+    db.session.add(Flag(server=srv, flag_code='FLAG{' + ''.join(random.choices(string.ascii_uppercase + string.digits, k=8)) + '}', expires_at=datetime.utcnow() + timedelta(minutes=2)))
     db.session.add(Event(text=f'🚩 FLAG SPAWNED on {srv}!', priority='high'))
     db.session.commit()
 
@@ -292,7 +267,6 @@ def spawn_dynamic_event():
     state = get_state()
     if (datetime.utcnow() - state.last_event_spawn).total_seconds() < 180: return
     state.last_event_spawn = datetime.utcnow()
-    
     if random.choice([True, False]):
         ans = random.choice(['HACK', 'DEFEND', 'ROOT'])
         shift = random.randint(1, 5)
@@ -302,34 +276,29 @@ def spawn_dynamic_event():
             wrong = ''.join(random.choices(string.ascii_uppercase, k=len(ans)))
             if wrong not in options: options.append(wrong)
         random.shuffle(options)
-        db.session.add(Quest(question=f'Decrypt Caesar (shift {shift}): {enc}', answer=ans, 
-                            options=','.join(options), reward_score=50))
+        db.session.add(Quest(question=f'Decrypt Caesar (shift {shift}): {enc}', answer=ans, options=','.join(options), reward_score=50))
         db.session.add(Event(text=f'🔐 CRYPTO QUEST: {enc} → ?', priority='high'))
     else:
         key_hint = random.choice(['CIPHER', 'SECRET', 'ADMIN'])
-        db.session.add(Anomaly(content=f"XOR key hint: {key_hint}", 
-                              hidden_in_log=f"[INFO] Routine check. XOR key: {key_hint}", reward_score=30))
+        db.session.add(Anomaly(content=f"XOR key hint: {key_hint}", hidden_in_log=f"[INFO] Routine check. XOR key: {key_hint}", reward_score=30))
     db.session.commit()
 
 def get_hint(player, action, server=None):
-    """Возвращает подсказку после действия"""
     hints = []
     if action == 'compromised_web':
         hints.append("💡 Теперь атакуй db: exploit --server=db --type=sqli --payload=\"' OR '1'='1\"")
-        hints.append("💡 Или admin: exploit --server=admin --type=sqli --payload=\"' OR '1'='1\"")
     elif action == 'compromised_db':
         hints.append("💡 Укради данные: exfiltrate --server=db")
     elif action == 'compromised_admin':
         hints.append("💡 Посмотри файл: cat --server=admin --file=admin_credentials.enc")
-        hints.append("💡 Расшифруй: decrypt --file=admin_credentials.enc --key=CIPHER")
     elif action == 'decrypted_file':
         hints.append("💡 Используй пароль для impersonate!")
     elif action == 'became_saboteur':
         hints.append("💡 Активируй саботаж: insider --sabotage=cooling")
     elif action == 'server_restored':
-        hints.append("💡 Укрепи защиту: patch --server=" + server + " --module=sql")
+        hints.append("💡 Укрепи защиту: patch --server=" + str(server) + " --module=sql")
     elif action == 'server_isolated':
-        hints.append("⚠️ Сервер отключён! Восстанови: restore --server=" + server)
+        hints.append("⚠️ Сервер отключён! Восстанови: restore --server=" + str(server))
     return hints
 
 # === КОМАНДЫ RED TEAM ===
@@ -338,8 +307,7 @@ def cmd_red_scan(player, flags):
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
     target = flags.get('target', 'all')
     if target == 'all':
-        out = "[SCAN] Network:\n" + "\n".join([f"  ├─ {s.name}: {s.status} HP:{s.hp}%" for s in Server.query.all()])
-        return True, out, []
+        return True, "[SCAN] Network:\n" + "\n".join([f"  ├─ {s.name}: {s.status} HP:{s.hp}%" for s in Server.query.all()]), []
     srv = get_server(target)
     if not srv: return False, f"[ERROR] Unknown: {target}", []
     out = f"[SCAN] {srv.name}\n  ├─ Status: {srv.status}\n  ├─ HP: {srv.hp}%\n  ├─ Controlled: {srv.controlled_by or 'nobody'}\n"
@@ -348,7 +316,6 @@ def cmd_red_scan(player, flags):
     return True, out, []
 
 def cmd_red_exploit(player, flags):
-        payload_lower = payload.lower()
     ok, wait = check_cooldown(player, 'exploit')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
     srv_name, atype, payload = flags.get('server', ''), flags.get('type', ''), flags.get('payload', '')
@@ -365,8 +332,6 @@ def cmd_red_exploit(player, flags):
     if srv_name == 'core' and not (check_connection('admin', 'core') or check_connection('backup', 'core')): return False, "[BLOCKED] No route to core. Compromise admin or backup first!", []
     
     mod = ModuleDefense.query.filter_by(server=srv_name, module='sql' if atype == 'sqli' else 'xss').first()
-    
-    # Более мягкая проверка на слабые payload (honeypot)
     weak_payloads = ['admin', '1234', 'password', 'test', 'hello', 'qwerty']
     if payload.lower().strip() in weak_payloads:
         player.blacklisted_until = datetime.utcnow() + timedelta(seconds=60)
@@ -378,19 +343,11 @@ def cmd_red_exploit(player, flags):
     if eff_int >= 100: return False, f"[BLOCKED] {mod.module.upper()} at 100%", []
     
     hints = []
+    payload_lower = payload.lower()
     
-    # УМНАЯ ПРОВЕРКА SQL-ИНЪЕКЦИИ: ищем любые признаки SQLi
     if atype == 'sqli':
         payload_upper = payload.upper()
-        is_sqli = ("' OR" in payload_upper or 
-                   "1=1" in payload or 
-                   "1'='1" in payload or 
-                   "'='" in payload or
-                   "UNION" in payload_upper or
-                   "OR 1" in payload_upper or
-                   "OR'1" in payload_upper or
-                   ("'" in payload and ("OR" in payload_upper or "=" in payload)))
-        
+        is_sqli = ("' OR" in payload_upper or "1=1" in payload or "1'='1" in payload or "'='" in payload or "UNION" in payload_upper or "OR 1" in payload_upper or "OR'1" in payload_upper or ("'" in payload and ("OR" in payload_upper or "=" in payload)))
         if is_sqli:
             dmg = 30 - int(eff_int * 0.2)
             srv.hp = max(0, srv.hp - dmg)
@@ -404,8 +361,6 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на SQL-инъекцию. Попробуй: \"' OR '1'='1\"", []
-    
-    # ПРОВЕРКА XSS
     elif atype == 'xss':
         is_xss = ('<' in payload and '>' in payload) or ('script' in payload_lower) or ('onerror' in payload_lower)
         if is_xss:
@@ -421,7 +376,6 @@ def cmd_red_exploit(player, flags):
             return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
         else:
             return False, "[INVALID] Это не похоже на XSS. Попробуй: \"<img src=x onerror=alert(1)>\"", []
-    
     return False, "[INVALID] Payload doesn't match pattern", []
 
 def cmd_red_cat(player, flags):
@@ -452,31 +406,20 @@ def cmd_red_decrypt(player, flags):
 def cmd_red_impersonate(player, flags):
     ok, wait = check_cooldown(player, 'default')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
-    
     user, pwd = flags.get('user', ''), flags.get('password', '')
-    if not user or not pwd: 
-        return False, "[ERROR] Usage: impersonate --user=\"Имя_Зеленого\" --password=ПАРОЛЬ\n💡 Важно: бери имя в кавычки, если в нём есть пробел!", []
-    
+    if not user or not pwd: return False, "[ERROR] Usage: impersonate --user=\"Имя_Зеленого\" --password=ПАРОЛЬ\n💡 Важно: бери имя в кавычки, если в нём есть пробел!", []
     state = get_state()
-    
-    # Проверяем пароль
     if pwd != state.impersonate_password:
         player.blacklisted_until = datetime.utcnow() + timedelta(seconds=120)
         db.session.commit()
         return False, f"[FAILED] Неверный пароль! Ты ввел: '{pwd}'. BLACKLISTED 120s", []
-    
-    # Проверяем пользователя (убираем пробелы по краям для надежности)
     target = Player.query.filter_by(name=user.strip(), team='green').first()
-    if not target: 
-        return False, f"[FAILED] Зеленый игрок '{user}' не найден. Проверь точное написание имени!", []
-    
-    player.impersonating = user.strip()
-    player.impersonate_until = datetime.utcnow() + timedelta(minutes=5)
+    if not target: return False, f"[FAILED] Зеленый игрок '{user}' не найден. Проверь точное написание имени!", []
+    player.impersonating, player.impersonate_until = user.strip(), datetime.utcnow() + timedelta(minutes=5)
     score_earned = add_score(player, 300)
     db.session.commit()
-    
-    hints = [f"💡 Теперь ты {user.strip()}! Попробуй команду: isolate --server=web"]
-    return True, f"[IMPERSONATING] Успех! Ты притворяешься {user.strip()} на 5 минут. +{score_earned} Score", hints
+    return True, f"[IMPERSONATING] Успех! Ты притворяешься {user.strip()} на 5 минут. +{score_earned} Score", [f"💡 Теперь ты {user.strip()}! Попробуй команду: isolate --server=web"]
+
 def cmd_red_deface(player, flags):
     ok, wait = check_cooldown(player, 'default')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
@@ -517,8 +460,7 @@ def cmd_red_brute(player, flags):
             player.is_saboteur = True
             score_earned = add_score(player, 150)
             db.session.commit()
-            hints = get_hint(player, 'became_saboteur')
-            return True, f"[CRACKED] sys_backup! +{score_earned} Score", hints
+            return True, f"[CRACKED] sys_backup! +{score_earned} Score", get_hint(player, 'became_saboteur')
         db.session.commit()
         return True, f"[BRUTE] Progress: {state.brute_progress}%", []
     return False, "[FAILED] Wrong target", []
@@ -659,8 +601,7 @@ def cmd_green_isolate(player, flags):
     for conn in ServerConnection.query.filter((ServerConnection.from_server == srv_name) | (ServerConnection.to_server == srv_name)).all(): conn.active = False
     score_earned = add_score(player, 40)
     db.session.commit()
-    hints = get_hint(player, 'server_isolated', srv_name)
-    return True, f"[ISOLATE] {srv_name} disconnected. +{score_earned} Score", hints
+    return True, f"[ISOLATE] {srv_name} disconnected. +{score_earned} Score", get_hint(player, 'server_isolated', srv_name)
 
 def cmd_green_restore(player, flags):
     ok, wait = check_cooldown(player, 'restore')
@@ -677,8 +618,7 @@ def cmd_green_restore(player, flags):
     for conn in ServerConnection.query.filter((ServerConnection.from_server == srv_name) | (ServerConnection.to_server == srv_name)).all(): conn.active = True
     score_earned = add_score(player, 60)
     db.session.commit()
-    hints = get_hint(player, 'server_restored', srv_name)
-    return True, f"[RESTORE] {srv_name} restored. +{score_earned} Score", hints
+    return True, f"[RESTORE] {srv_name} restored. +{score_earned} Score", get_hint(player, 'server_restored', srv_name)
 
 def cmd_green_reboot(player, flags):
     ok, wait = check_cooldown(player, 'reboot')
@@ -817,7 +757,6 @@ def status():
     red_score = sum(p.score for p in Player.query.filter_by(team='red').all())
     green_score = sum(p.score for p in Player.query.filter_by(team='green').all())
     
-    # Определяем тревоги
     alerts = []
     for s in Server.query.all():
         if s.status == 'compromised' and s.controlled_by == 'red':
@@ -868,4 +807,3 @@ def reset_all():
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
     app.run(host='0.0.0.0', port=port, debug=False)
-

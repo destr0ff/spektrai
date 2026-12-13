@@ -689,3 +689,107 @@ body::after {
     margin: 5px 0;
     font-family: 'Courier New', monospace;
 }
+
+/* === ВИДЕОИГРОВЫЕ ФИШКИ ДЛЯ ДЕТЕЙ === */
+
+/* 1. Шкала перетягивания каната */
+.tug-of-war-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 10px 20px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    border: 1px solid #30363d;
+}
+.team-label { font-weight: bold; font-size: 1.1em; min-width: 120px; }
+.red-label { color: #ff0033; text-align: left; }
+.green-label { color: #00ff88; text-align: right; }
+.tug-bar-bg {
+    flex: 1;
+    height: 24px;
+    background: #111;
+    border-radius: 12px;
+    margin: 0 15px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #444;
+}
+.tug-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #ff0033 0%, #ff4757 100%);
+    transition: width 0.5s ease-out;
+    box-shadow: 0 0 10px rgba(255, 0, 51, 0.5);
+}
+.tug-marker {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.2em;
+    z-index: 2;
+    text-shadow: 0 0 5px #000;
+}
+
+/* 2. ИИ-Помощник */
+.ai-helper {
+    background: rgba(0, 50, 100, 0.9);
+    border: 2px solid #00aaff;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    color: #fff;
+    animation: slideDown 0.3s ease-out;
+    box-shadow: 0 0 20px rgba(0, 170, 255, 0.3);
+}
+.ai-helper.hidden { display: none; }
+.ai-avatar { font-size: 2em; animation: bounce 1s infinite; }
+.ai-text { flex: 1; font-size: 1.05em; line-height: 1.4; }
+.ai-close {
+    background: none; border: none; color: #fff; font-size: 1.5em; cursor: pointer;
+}
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+/* 3. Анимация повышения уровня (Level Up) */
+.levelup-modal {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10001;
+    animation: fadeIn 0.3s ease-out;
+}
+.levelup-content {
+    text-align: center;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    border: 3px solid #ffaa00;
+    padding: 40px 60px;
+    border-radius: 15px;
+    box-shadow: 0 0 50px rgba(255, 170, 0, 0.5);
+    animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.levelup-icon { font-size: 4em; margin-bottom: 10px; }
+.levelup-content h2 { color: #ffaa00; margin: 0; font-size: 1.5em; letter-spacing: 2px; }
+.levelup-content h1 { color: #fff; font-size: 3em; margin: 10px 0; text-shadow: 0 0 20px #ffaa00; }
+.levelup-content p { color: #88ffaa; font-size: 1.2em; }
+
+@keyframes popIn {
+    0% { transform: scale(0.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* Улучшение кнопок быстрых действий */
+.quick-btn {
+    position: relative;
+    overflow: hidden;
+}
+.quick-btn:active {
+    transform: scale(0.95);
+    background: rgba(255, 170, 0, 0.5);
+}

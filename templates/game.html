@@ -80,13 +80,13 @@
         let histIdx = -1;
 
         // Базовые команды для кнопок
-        const QUICK_ACTIONS_RED = [
+               const QUICK_ACTIONS_RED = [
             { label: '🔍 Scan All', cmd: 'scan --target=all' },
             { label: '💉 Exploit Web (SQL)', cmd: "exploit --server=web --type=sqli --payload=\"' OR '1'='1\"" },
             { label: '💣 Flood Web', cmd: 'flood --duration=5' },
             { label: '📂 Cat Admin File', cmd: 'cat --server=admin --file=admin_credentials.enc' },
             { label: '🔓 Decrypt File', cmd: 'decrypt --file=admin_credentials.enc --key=CIPHER' },
-            { label: '🎭 Impersonate', cmd: 'impersonate --user=ИМЯ --password=ПАРОЛЬ' },
+            { label: '🎭 Impersonate', cmd: 'impersonate --user="Имя_Зеленого" --password=ПАРОЛЬ' },
             { label: '🚩 Capture Flag', cmd: 'capture_flag --server=web' }
         ];
         const QUICK_ACTIONS_GREEN = [
@@ -100,12 +100,26 @@
             { label: '👢 Reboot System', cmd: 'reboot --force' }
         ];
 
-        function renderQuickButtons() {
+                function renderQuickButtons() {
             const container = document.getElementById('quick-buttons');
             const actions = TEAM === 'red' ? QUICK_ACTIONS_RED : QUICK_ACTIONS_GREEN;
-            container.innerHTML = actions.map(a => 
-                `<button class="quick-btn" onclick="fillCommand('${a.cmd.replace(/'/g, "\\'")}')">${a.label}</button>`
-            ).join('');
+            
+            // Создаем кнопки через data-cmd, чтобы избежать проблем с кавычками
+            container.innerHTML = actions.map(a => {
+                // Экранируем только двойные кавычки для HTML атрибута
+                const safeCmd = a.cmd.replace(/"/g, '&quot;');
+                return `<button class="quick-btn" data-cmd="${safeCmd}">${a.label}</button>`;
+            }).join('');
+
+            // Добавляем обработчики событий отдельно (безопасный способ)
+            document.querySelectorAll('.quick-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const cmd = btn.getAttribute('data-cmd');
+                    input.value = cmd;
+                    input.focus();
+                    input.setSelectionRange(cmd.length, cmd.length);
+                });
+            });
         }
 
         function fillCommand(cmd) {

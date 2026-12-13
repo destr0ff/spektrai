@@ -3,6 +3,7 @@ import random
 import string
 import base64
 import time
+import shlex
 from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta
@@ -225,13 +226,19 @@ def add_score(player, amount):
     return actual_score
 
 def parse_command(cmd_str):
-    parts = cmd_str.strip().split()
+    """Умный парсер команд с поддержкой кавычек"""
+    try:
+        parts = shlex.split(cmd_str)
+    except ValueError:
+        # Если shlex не справился (например, незакрытые кавычки), используем обычный split
+        parts = cmd_str.strip().split()
+    
     if not parts: return None, {}
     cmd, flags = parts[0].lower(), {}
     for p in parts[1:]:
         if p.startswith('--') and '=' in p:
             k, v = p[2:].split('=', 1)
-            flags[k] = v.strip('"\'')
+            flags[k] = v  # НЕ убираем кавычки — они важны для payload!
     return cmd, flags
 
 def log_action(player, team, command, output, success):
@@ -341,6 +348,7 @@ def cmd_red_scan(player, flags):
     return True, out, []
 
 def cmd_red_exploit(player, flags):
+        payload_lower = payload.lower()
     ok, wait = check_cooldown(player, 'exploit')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
     srv_name, atype, payload = flags.get('server', ''), flags.get('type', ''), flags.get('payload', '')
@@ -357,7 +365,10 @@ def cmd_red_exploit(player, flags):
     if srv_name == 'core' and not (check_connection('admin', 'core') or check_connection('backup', 'core')): return False, "[BLOCKED] No route to core. Compromise admin or backup first!", []
     
     mod = ModuleDefense.query.filter_by(server=srv_name, module='sql' if atype == 'sqli' else 'xss').first()
-    if payload.lower() in ['admin', '1234', 'password', 'test']:
+    
+    # Более мягкая проверка на слабые payload (honeypot)
+    weak_payloads = ['admin', '1234', 'password', 'test', 'hello', 'qwerty']
+    if payload.lower().strip() in weak_payloads:
         player.blacklisted_until = datetime.utcnow() + timedelta(seconds=60)
         db.session.commit()
         return False, "[HONEYPOT] Weak payload. BLACKLISTED 60s", []
@@ -367,28 +378,50 @@ def cmd_red_exploit(player, flags):
     if eff_int >= 100: return False, f"[BLOCKED] {mod.module.upper()} at 100%", []
     
     hints = []
-    if atype == 'sqli' and ("' OR" in payload.upper() or "1=1" in payload):
-        dmg = 30 - int(eff_int * 0.2)
-        srv.hp = max(0, srv.hp - dmg)
-        if srv.hp <= 0:
-            score_earned = compromise_server(srv_name, 'red', player)
-            if srv_name == 'web': hints = get_hint(player, 'compromised_web')
-            elif srv_name == 'db': hints = get_hint(player, 'compromised_db')
-            elif srv_name == 'admin': hints = get_hint(player, 'compromised_admin')
-            return True, f"[BREACH] {srv_name} COMPROMISED! +{score_earned} Score", hints
-        db.session.commit()
-        return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
-    elif atype == 'xss' and '<' in payload and '>' in payload:
-        dmg = 20 - int(eff_int * 0.15)
-        srv.hp = max(0, srv.hp - dmg)
-        if srv.hp <= 0:
-            score_earned = compromise_server(srv_name, 'red', player)
-            if srv_name == 'web': hints = get_hint(player, 'compromised_web')
-            elif srv_name == 'db': hints = get_hint(player, 'compromised_db')
-            elif srv_name == 'admin': hints = get_hint(player, 'compromised_admin')
-            return True, f"[BREACH] {srv_name} COMPROMISED! +{score_earned} Score", hints
-        db.session.commit()
-        return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
+    
+    # УМНАЯ ПРОВЕРКА SQL-ИНЪЕКЦИИ: ищем любые признаки SQLi
+    if atype == 'sqli':
+        payload_upper = payload.upper()
+        is_sqli = ("' OR" in payload_upper or 
+                   "1=1" in payload or 
+                   "1'='1" in payload or 
+                   "'='" in payload or
+                   "UNION" in payload_upper or
+                   "OR 1" in payload_upper or
+                   "OR'1" in payload_upper or
+                   ("'" in payload and ("OR" in payload_upper or "=" in payload)))
+        
+        if is_sqli:
+            dmg = 30 - int(eff_int * 0.2)
+            srv.hp = max(0, srv.hp - dmg)
+            if srv.hp <= 0:
+                score_earned = compromise_server(srv_name, 'red', player)
+                if srv_name == 'web': hints = get_hint(player, 'compromised_web')
+                elif srv_name == 'db': hints = get_hint(player, 'compromised_db')
+                elif srv_name == 'admin': hints = get_hint(player, 'compromised_admin')
+                return True, f"[BREACH] {srv_name} COMPROMISED! +{score_earned} Score", hints
+            db.session.commit()
+            return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
+        else:
+            return False, "[INVALID] Это не похоже на SQL-инъекцию. Попробуй: \"' OR '1'='1\"", []
+    
+    # ПРОВЕРКА XSS
+    elif atype == 'xss':
+        is_xss = ('<' in payload and '>' in payload) or ('script' in payload_lower) or ('onerror' in payload_lower)
+        if is_xss:
+            dmg = 20 - int(eff_int * 0.15)
+            srv.hp = max(0, srv.hp - dmg)
+            if srv.hp <= 0:
+                score_earned = compromise_server(srv_name, 'red', player)
+                if srv_name == 'web': hints = get_hint(player, 'compromised_web')
+                elif srv_name == 'db': hints = get_hint(player, 'compromised_db')
+                elif srv_name == 'admin': hints = get_hint(player, 'compromised_admin')
+                return True, f"[BREACH] {srv_name} COMPROMISED! +{score_earned} Score", hints
+            db.session.commit()
+            return True, f"[HIT] {srv_name} HP -{dmg}%. Current: {srv.hp}%", []
+        else:
+            return False, "[INVALID] Это не похоже на XSS. Попробуй: \"<img src=x onerror=alert(1)>\"", []
+    
     return False, "[INVALID] Payload doesn't match pattern", []
 
 def cmd_red_cat(player, flags):

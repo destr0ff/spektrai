@@ -419,18 +419,31 @@ def cmd_red_decrypt(player, flags):
 def cmd_red_impersonate(player, flags):
     ok, wait = check_cooldown(player, 'default')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
+    
     user, pwd = flags.get('user', ''), flags.get('password', '')
-    if not user or not pwd: return False, "[ERROR] Usage: impersonate --user=<green_name> --password=<pass>", []
+    if not user or not pwd: 
+        return False, "[ERROR] Usage: impersonate --user=\"Имя_Зеленого\" --password=ПАРОЛЬ\n💡 Важно: бери имя в кавычки, если в нём есть пробел!", []
+    
     state = get_state()
+    
+    # Проверяем пароль
     if pwd != state.impersonate_password:
         player.blacklisted_until = datetime.utcnow() + timedelta(seconds=120)
         db.session.commit()
-        return False, "[FAILED] Wrong password. BLACKLISTED 120s", []
-    if not Player.query.filter_by(name=user, team='green').first(): return False, f"[FAILED] Green player '{user}' not found", []
-    player.impersonating, player.impersonate_until = user, datetime.utcnow() + timedelta(minutes=5)
+        return False, f"[FAILED] Неверный пароль! Ты ввел: '{pwd}'. BLACKLISTED 120s", []
+    
+    # Проверяем пользователя (убираем пробелы по краям для надежности)
+    target = Player.query.filter_by(name=user.strip(), team='green').first()
+    if not target: 
+        return False, f"[FAILED] Зеленый игрок '{user}' не найден. Проверь точное написание имени!", []
+    
+    player.impersonating = user.strip()
+    player.impersonate_until = datetime.utcnow() + timedelta(minutes=5)
     score_earned = add_score(player, 300)
-    return True, f"[IMPERSONATING] You are now {user} for 5 minutes. +{score_earned} Score", []
-
+    db.session.commit()
+    
+    hints = [f"💡 Теперь ты {user.strip()}! Попробуй команду: isolate --server=web"]
+    return True, f"[IMPERSONATING] Успех! Ты притворяешься {user.strip()} на 5 минут. +{score_earned} Score", hints
 def cmd_red_deface(player, flags):
     ok, wait = check_cooldown(player, 'default')
     if not ok: return False, f"[COOLDOWN] Wait {wait}s", []
